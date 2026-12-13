@@ -2,10 +2,12 @@ import type { ErrorMessageKey, MessageValues } from "@/i18n/messages";
 
 import { MessageError } from "@/i18n/errors";
 import { and, eq, sql } from "drizzle-orm";
+import { noteContent, VocabularyNoteSchema } from "@/lib/vocabulary/note";
 import { getDb } from "@/db/drizzle";
 import { enrichmentRequest, wordSet, wordSetItem } from "@/db/schema";
 import { getImportNoteContext } from "@/db/ankiImportRepo";
 import {
+  enrichmentContent,
   type EnrichmentField,
   type EnrichmentProposal,
   ENRICHMENT_FIELDS,
@@ -228,13 +230,14 @@ export async function applyEnrichment(input: {
       "errors.thisWordChangedSinceGenerationReviewTheLatestContentBeforeGenerating",
       409,
     );
+  const content = enrichmentContent(current.item);
   const entries = Object.entries(input.values) as [EnrichmentField, string][];
   if (
     !entries.length ||
     entries.some(
       ([field, value]) =>
         !request.fields.includes(field) ||
-        current.item[field].trim() ||
+        content[field].trim() ||
         !value.trim(),
     )
   )
@@ -256,31 +259,37 @@ export async function applyEnrichment(input: {
       },
     ]),
   );
-  const pairs = [...current.item.examplePairs];
-  if (values.sample !== undefined || values.sampleTranslation !== undefined) {
-    const sample = values.sample ?? current.item.sample;
-    const translation =
-      values.sampleTranslation ?? current.item.sampleTranslation;
-    const first = pairs.findIndex(
-      (pair) =>
-        pair.sample === current.item.sample &&
-        pair.translation === current.item.sampleTranslation,
-    );
-    if (first >= 0) pairs[first] = { sample, translation };
-    else pairs.unshift({ sample, translation });
+  const note = noteContent(current.item);
+  if (values.wordForms) {
+    note.wordDetails = {
+      ...note.wordDetails,
+      forms: [{ value: values.wordForms }],
+    };
   }
+  if (values.sample || values.sampleTranslation) {
+    // A partial import is independent of the reviewed proposal. Append so
+    // we cannot change any existing selection or pair unrelated fragments.
+    note.examplePairs = [
+      ...note.examplePairs,
+      {
+        sample: values.sample ?? "",
+        translation: values.sampleTranslation ?? "",
+      },
+    ];
+  }
+  for (const field of ["original", "translation", "comments"] as const) {
+    if (values[field]) note[field] = values[field];
+  }
+  const parsed = VocabularyNoteSchema.safeParse(note);
+  if (!parsed.success) throw new EnrichmentError("errors.invalidInput", 400);
+  const updated = parsed.data;
   const db = getDb();
   // The revision comparison and the request transition are atomic. A concurrent
   // edit or apply leaves the user's values and all scheduling history intact.
-  const assignments = sql.join(
-    entries.map(
-      ([field, value]) =>
-        sql`${sql.identifier(wordSetItem[field].name)} = ${value.trim()}`,
-    ),
-    sql`, `,
-  );
   const result = await db.execute(sql`WITH updated AS (
-    UPDATE word_set_item SET ${assignments}, example_pairs=${JSON.stringify(pairs)}::jsonb,
+    UPDATE word_set_item SET original=${updated.original}, translation=${updated.translation},
+      comments=${updated.comments}, word_details=${JSON.stringify(updated.wordDetails)}::jsonb,
+      example_pairs=${JSON.stringify(updated.examplePairs)}::jsonb,
       content_revision=content_revision+1,
       field_origins=field_origins || ${JSON.stringify(origins)}::jsonb, updated_at=now()
     WHERE id=${input.itemId} AND word_set_id=${input.wordSetId} AND content_revision=${input.contentRevision}

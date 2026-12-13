@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
-import * as enrichment from "../src/lib/anki/enrichment.ts";
+import { enrichment } from "./helpers/enrichment.mjs";
 
 const requestKey = "44444444-4444-4444-8444-444444444444";
 const item = {

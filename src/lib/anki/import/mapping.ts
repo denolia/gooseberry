@@ -1,7 +1,11 @@
 import type { UiMessage } from "@/i18n/messages";
 import type { AnkiNote, AnkiNoteType } from "./readerTypes";
 import type { StudyCardTemplateKey } from "@/lib/review/templates";
-import type { Example } from "@/lib/vocabulary/note";
+import {
+  defaultStudyExampleIndex,
+  WordDetailsSchema,
+  type VocabularyNote,
+} from "@/lib/vocabulary/note";
 
 export type FieldMapping = { fields: number[]; separator: string };
 export type NoteTypeMapping = {
@@ -17,15 +21,7 @@ export type NoteTypeMapping = {
     templateKey: StudyCardTemplateKey | null;
   }[];
 };
-export type ImportMappedContent = {
-  original: string;
-  translation: string;
-  wordForms: string;
-  sample: string;
-  sampleTranslation: string;
-  comments: string;
-  tags: string;
-  examplePairs: Example[];
+export type ImportMappedContent = VocabularyNote & {
   fieldOrigins: Record<string, unknown>;
   needsAttention: string[];
   skipped: boolean;
@@ -127,15 +123,15 @@ export function mapAnkiNote(
     sample: extract(pair.sample),
     translation: extract(pair.translation),
   }));
-  const completeExample = examplePairs.find(
-    (pair) => pair.sample && pair.translation,
-  );
+  const wordForms = extract(mapping?.wordForms);
+  const wordDetails = WordDetailsSchema.parse({});
+  if (wordForms) wordDetails.forms.push({ value: wordForms });
   const result: ImportMappedContent = {
     original: extract(mapping?.original),
     translation: extract(mapping?.translation),
-    wordForms: extract(mapping?.wordForms),
-    sample: completeExample?.sample ?? "",
-    sampleTranslation: completeExample?.translation ?? "",
+    contentKind: "word",
+    wordDetails,
+    studyExampleIndex: defaultStudyExampleIndex("word", examplePairs),
     comments: extract(mapping?.comments),
     tags: note.tags.map(sanitizeAnkiText).filter(Boolean).join(" "),
     examplePairs,
@@ -149,7 +145,7 @@ export function mapAnkiNote(
     "wordForms",
     "comments",
   ] as const) {
-    if (result[field])
+    if (field === "wordForms" ? wordForms : result[field])
       result.fieldOrigins[field] = {
         origin: "imported",
         fields: mapping?.[field]?.fields ?? [],
@@ -160,10 +156,6 @@ export function mapAnkiNote(
       origin: "imported",
       pairs: mapping?.examples,
     };
-  if (result.sample) {
-    result.fieldOrigins.sample = { origin: "imported" };
-    result.fieldOrigins.sampleTranslation = { origin: "imported" };
-  }
   if (!result.original) result.needsAttention.push("original");
   if (!result.translation) result.needsAttention.push("translation");
   return result;

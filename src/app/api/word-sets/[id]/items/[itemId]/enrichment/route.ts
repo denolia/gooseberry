@@ -22,6 +22,7 @@ import {
   ENRICHMENT_SYSTEM_PROMPT,
   EnrichmentInputSchema,
   EnrichmentProposalSchema,
+  enrichmentContent,
   missingEnrichmentFields,
 } from "@/lib/anki/enrichment";
 import { BodyReadError, readBoundedJson } from "@/lib/http/readJson";
@@ -136,12 +137,13 @@ export async function POST(request: Request, context: RouteContext) {
         "errors.thisWordChangedRefreshBeforeGenerating",
         409,
       );
-    const missing = missingEnrichmentFields(row.item);
+    const content = enrichmentContent(row.item);
+    const missing = missingEnrichmentFields(content);
     if (input.fields.some((field) => !missing.includes(field)))
       throw new EnrichmentError("errors.onlyMissingFieldsCanBeGenerated", 400);
     if (
       ![
-        ...ENRICHMENT_FIELDS.map((field) => row.item[field]),
+        ...ENRICHMENT_FIELDS.map((field) => content[field]),
         ...Object.values(row.sourceFields),
       ].some((value) => value.trim())
     )
@@ -153,7 +155,7 @@ export async function POST(request: Request, context: RouteContext) {
       sourceLang: row.sourceLang,
       targetLang: row.targetLang,
       fields: input.fields,
-      content: row.item,
+      content,
       sourceFields: row.sourceFields,
     });
     const promptBytes = new TextEncoder().encode(

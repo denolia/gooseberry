@@ -17,7 +17,8 @@ import {
   suggestedImportLanguages,
   suggestNoteTypeMappings,
 } from "../src/lib/anki/import/clientHelpers.ts";
-import { mapAnkiNote } from "../src/lib/anki/import/mapping.ts";
+import { mapping } from "./helpers/importMapping.mjs";
+const { mapAnkiNote } = mapping;
 
 function modelWithFields(names) {
   return {
@@ -83,8 +84,14 @@ test("Suomen Mestari aliases map words and both example pairs without sound fiel
   assert.equal(mapped.original, "monikko");
   assert.equal(mapped.translation, "множественное число");
   assert.equal(mapped.examplePairs.length, 2);
-  assert.equal(mapped.sample, "Sana on monikossa.");
-  assert.equal(mapped.sampleTranslation, "Слово во множественном числе.");
+  assert.equal(
+    mapped.examplePairs[mapped.studyExampleIndex].sample,
+    "Sana on monikossa.",
+  );
+  assert.equal(
+    mapped.examplePairs[mapped.studyExampleIndex].translation,
+    "Слово во множественном числе.",
+  );
 });
 
 test("Gooseberry aliases preserve field direction and recognize language fields", () => {

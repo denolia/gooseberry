@@ -4,7 +4,7 @@
 
 ## Resume here
 
-**Next task** — [3.3](#3-storage-and-exercises). Finish the import and enrichment paths. Only in-memory databases have been migrated. Keep the application changes together for release.
+**Next task** — [3.4](#3-storage-and-exercises). Verify kind and availability rules across queue reads, statistics and grading.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -74,7 +74,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 
 - [x] **3.1** Update [Drizzle](../src/db/schema.ts), the [items API](../src/app/api/word-sets/[id]/items/route.ts) and [note repository](../src/db/wordSetRepo.ts). Validate ownership and language pairs, normalizing names to codes. Require `contentRevision` on edits. Return the saved note and revision on create, duplicate and update. Preserve unchanged field origins.
 - [x] **3.2** Find direct-save duplicates within the owned set in PostgreSQL. Compare editable text, kind and JSONB values including colloquial wording. Ignore the selection index when matching and return the existing choice. Keep the history ID check for bulk adds. Start appends at `COALESCE(MAX(position), -1) + 1` so neither path loads the whole set.
-- [ ] **3.3** Use the shared format for [import mapping](../src/lib/anki/import/mapping.ts), [import commit](../src/db/ankiImportRepo.ts) and [enrichment](../src/db/enrichmentRepo.ts). Retain unmatched text. Fill only the requested missing fields after review. Keep unrelated partial examples separate and respect **No example**.
+- [x] **3.3** Use the shared format for [import mapping](../src/lib/anki/import/mapping.ts), [import commit](../src/db/ankiImportRepo.ts) and [enrichment](../src/db/enrichmentRepo.ts). Retain unmatched text. Fill only the requested missing fields after review. Keep unrelated partial examples separate and respect **No example**.
 - [ ] **3.4** Create allowed exercises atomically on insert or kind change, reusing existing IDs. Apply the same rules to [SQL eligibility](../src/db/studyCardRepo.ts), [statistics](../src/db/reviewStatsRepo.ts), [queues and grading](../src/db/reviewRepo.ts). Remove `ensureStudyCards` from reads after the backfill. Keep FSRS projection repair.
 - [ ] **3.5 Verify** — A new sentence has two identities. A migrated sentence with five retains all history and only two are counted and served. Repeated reads create none. Verify kind changes, duplicate saves, changed colloquial text and stale revisions in isolated database tests.
 
@@ -198,6 +198,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 3.3 | Anki stages structured notes and creates their exercises atomically. Enrichment keeps unrelated partial examples separate and leaves the study selection unchanged. | 52 import and CSV tests and 19 enrichment tests passed. |
 | 2026-12-13 | 3.1–3.2, 4.1 | Moved duplicate checks, positions and exercise creation into the note write transaction. Added ownership, normalized language and revision checks. Brought the translation schema forward so bulk saves can read migrated history. | Repository, API, migration and translation tests passed. Verified direct and bulk saves, wrong-owner requests, mismatched languages, stale writes and retained selections. |
 | 2026-12-13 | 2.3 revision | Simplified the selection constraint to bounds only. Keeping a complete selection on a sentence is harmless because its exercise rules ignore it. | Migration, draft and template tests cover the separate responsibilities. |
 | 2026-12-13 | 2.1–2.4 | Added the read-only preview and transactional conversion. The mixed fixture added 17 identities and kept the suspended exercise, review and FSRS state. The original formatter and converter recovered both *impetus* examples and selected the first. | All 634 tests passed, including 7 migration tests covering rollback, invalid rows and a fresh database. Type checking, translation checks and lint on changed files passed. Rehearsal on a copy and backup restore remain in step 8. |

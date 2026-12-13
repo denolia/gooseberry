@@ -176,8 +176,14 @@ test("explicit fresh imports retain source schedules privately without applying 
   const [item] = (await client.query("SELECT * FROM word_set_item")).rows;
   assert.equal(item.original, "monikko");
   assert.equal(item.translation, "множественное число");
-  assert.equal(item.sample, "Toinen; lause");
-  assert.equal(item.sample_translation, "Второй; пример");
+  assert.equal(
+    item.example_pairs[item.study_example_index].sample,
+    "Toinen; lause",
+  );
+  assert.equal(
+    item.example_pairs[item.study_example_index].translation,
+    "Второй; пример",
+  );
   assert.equal(item.example_pairs.length, 2);
   assert.notEqual(item.anki_note_guid, "source-guid");
   assert.equal(item.source_note_key, "anki:source-guid");
@@ -615,7 +621,7 @@ test("missing required fields remain attention-marked and do not fabricate conte
   assert.equal(job.needsAttentionCount, 1);
   const [item] = (await client.query("SELECT * FROM word_set_item")).rows;
   assert.equal(item.original, "");
-  assert.equal(item.sample, "");
+  assert.equal(item.study_example_index, null);
   assert.deepEqual(item.example_pairs[0], { sample: "one", translation: "" });
 });
 
@@ -761,7 +767,7 @@ test("duplicate source rows roll back their whole batch and respect cumulative l
 test("removing an imported deck retains later manual vocabulary in its set", async () => {
   const job = await imported();
   await client.query(
-    "INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,position) VALUES ($1,'manual-guid','kissa','кот',99)",
+    "INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position) VALUES ($1,'word',jsonb_build_object('forms',jsonb_build_array()),'manual-guid','kissa','кот',99)",
     [job.wordSetId],
   );
   await repo.removeAnkiImport(job.jobId, userId);
@@ -845,8 +851,8 @@ test("visible-size admission includes existing destination text and metadata", a
     )
   ).rows;
   await client.query(
-    `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,comments,position)
-     SELECT $1,'existing-' || ordinal,'sana','слово',repeat('x',50000),ordinal FROM generate_series(1,60) ordinal`,
+    `INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,comments,position)
+     SELECT $1,'word',jsonb_build_object('forms',jsonb_build_array()),'existing-' || ordinal,'sana','слово',repeat('x',50000),ordinal FROM generate_series(1,60) ordinal`,
     [target.id],
   );
   const job = await repo.beginAnkiImport(

@@ -26,7 +26,8 @@ import {
   type ImportBatchInput,
 } from "@/lib/anki/import/schemas";
 import type { AnkiPackage, AnkiNote } from "@/lib/anki/import/readerTypes";
-import { STUDY_CARD_TEMPLATE_KEYS } from "@/lib/review/templates";
+import { insertStudyCards } from "@/db/writeStudyCards";
+import { VocabularyNoteSchema } from "@/lib/vocabulary/note";
 import { ankiProgressWriteStatements } from "@/db/ankiProgressRepo";
 
 type ImportJob = typeof ankiImportJob.$inferSelect;
@@ -321,16 +322,13 @@ export async function stageAnkiImport(
       Math.max(-1, ...model.fields.map((field) => field.ord)) + 1;
     if (note.fields.length !== fieldCount)
       throw new AnkiImportError("errors.sourceNoteFieldsDoNotMatchItsNoteType");
-    const mapped = mapAnkiNote(note, mappings.get(note.modelId), model);
-    if (
-      mapped.original.length > 10000 ||
-      mapped.translation.length > 10000 ||
-      mapped.wordForms.length > 20000 ||
-      mapped.sample.length > 50000 ||
-      mapped.sampleTranslation.length > 50000 ||
-      mapped.comments.length > 50000 ||
-      mapped.tags.length > 2000
-    ) {
+    const { skipped, needsAttention, fieldOrigins, ...mapped } = mapAnkiNote(
+      note,
+      mappings.get(note.modelId),
+      model,
+    );
+    const parsed = VocabularyNoteSchema.safeParse(mapped);
+    if (!parsed.success) {
       throw new AnkiImportError(
         "errors.mappedTextExceedsTheSupportedFieldLength",
         413,
@@ -342,9 +340,9 @@ export async function stageAnkiImport(
       source_guid: note.guid,
       model_id: note.modelId,
       raw_note: note,
-      mapped_content: mapped,
-      skipped: mapped.skipped,
-      needs_attention: mapped.needsAttention.length > 0,
+      mapped_content: { ...parsed.data, fieldOrigins, skipped, needsAttention },
+      skipped,
+      needs_attention: needsAttention.length > 0,
       position: job.stagedNoteCount + index,
     };
   });
@@ -460,10 +458,6 @@ export async function commitAnkiImport(
     );
   }
   await assertVisibleImportBound(job);
-  const templateRows = sql.join(
-    STUDY_CARD_TEMPLATE_KEYS.map((key) => sql`(${key}::text)`),
-    sql`, `,
-  );
   const db = getDb();
   const progress = await ankiProgressWriteStatements(job, userId);
   // Serialize publication by owner, then take a fresh statement snapshot for
@@ -495,18 +489,18 @@ export async function commitAnkiImport(
       SELECT ready.*, coalesce(ready.target_set_id, created_set.id) AS destination_id
       FROM ready LEFT JOIN created_set ON true
     ), inserted AS (
-      INSERT INTO word_set_item (id, word_set_id, anki_note_guid, original, translation, word_forms, sample,
-        sample_translation, comments, tags, source_note_key, import_job_id, example_pairs, field_origins, position)
+      INSERT INTO word_set_item (id, word_set_id, anki_note_guid, original, translation, content_kind, word_details,
+        study_example_index, comments, tags, source_note_key, import_job_id, example_pairs, field_origins, position)
       SELECT note.proposed_item_id, destination.destination_id,
         'gooseberry-' || destination.destination_id::text || '-' || note.proposed_item_id::text,
-        note.mapped_content->>'original', note.mapped_content->>'translation', note.mapped_content->>'wordForms',
-        note.mapped_content->>'sample', note.mapped_content->>'sampleTranslation', note.mapped_content->>'comments',
+        note.mapped_content->>'original', note.mapped_content->>'translation', note.mapped_content->>'contentKind',
+        note.mapped_content->'wordDetails', (note.mapped_content->>'studyExampleIndex')::integer, note.mapped_content->>'comments',
         note.mapped_content->>'tags', note.source_note_key, destination.id,
         note.mapped_content->'examplePairs', note.mapped_content->'fieldOrigins',
         coalesce((SELECT max(position) + 1 FROM word_set_item WHERE word_set_id = destination.destination_id), 0) + note.position
       FROM import_source_note note INNER JOIN destination ON note.job_id = destination.id WHERE NOT note.skipped
       ON CONFLICT (word_set_id, source_note_key) WHERE source_note_key IS NOT NULL DO NOTHING
-      RETURNING id, source_note_key
+      RETURNING id, source_note_key, content_kind
     ), linked_targets AS (
       SELECT id, source_note_key FROM inserted
       UNION ALL
@@ -518,8 +512,7 @@ export async function commitAnkiImport(
       UPDATE import_source_note SET item_id = linked_targets.id FROM linked_targets
       WHERE import_source_note.job_id = ${jobId} AND import_source_note.source_note_key = linked_targets.source_note_key RETURNING import_source_note.id
     ), cards_created AS (
-      INSERT INTO study_card (word_set_item_id, template_key)
-      SELECT inserted.id, template.key FROM inserted CROSS JOIN (VALUES ${templateRows}) AS template(key) RETURNING id
+      ${insertStudyCards("inserted")}
     )
     UPDATE anki_import_job SET status = 'completed', word_set_id = destination.destination_id,
       owns_set = destination.target_set_id IS NULL, added_count = (SELECT count(*) FROM inserted),

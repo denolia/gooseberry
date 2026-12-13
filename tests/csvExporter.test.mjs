@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCsvContent } from "../src/lib/anki/csvExporter.ts";
-import { sanitizeAnkiText } from "../src/lib/anki/import/mapping.ts";
+import { mapping } from "./helpers/importMapping.mjs";
+const { sanitizeAnkiText } = mapping;
 
 // Independent CSV reader: exercise the exported record boundaries as well as
 // its values, including quoted fields that contain tabs and multiple lines.

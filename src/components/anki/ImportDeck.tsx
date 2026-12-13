@@ -10,6 +10,7 @@ import {
 import type { UiMessage, MessageKey, Translate } from "@/i18n/messages";
 import { messageFromError, MessageError } from "@/i18n/errors";
 
+import { studyFields } from "@/lib/vocabulary/studyFields";
 import { useI18n } from "@/i18n/client";
 
 import Link from "next/link";
@@ -51,7 +52,7 @@ import type {
   AnkiReadProgress,
 } from "@/lib/anki/import/readerTypes";
 import {
-  getApplicableStudyCardTemplateKeys,
+  getApplicableNoteTemplateKeys,
   getStudyCardTemplate,
   isStudyCardTemplateKey,
   STUDY_CARD_TEMPLATES,
@@ -386,9 +387,7 @@ export function ImportDeck() {
         ? mapAnkiNote(note, mappings.get(note.modelId), model)
         : null;
       const exercises =
-        mapped && !mapped.skipped
-          ? getApplicableStudyCardTemplateKeys(mapped)
-          : [];
+        mapped && !mapped.skipped ? getApplicableNoteTemplateKeys(mapped) : [];
       return { note, model, mapped, exercises };
     });
   }, [content.notes, mapping, pkg]);
@@ -1664,11 +1663,11 @@ export function ImportDeck() {
                               )}
                             </dd>
                           </div>
-                          {preview.mapped.wordForms && (
+                          {preview.mapped.wordDetails.forms[0]?.value && (
                             <div>
                               <dt>{t("importDeck.forms")}</dt>
                               <dd lang={sourceLang}>
-                                {preview.mapped.wordForms}
+                                {preview.mapped.wordDetails.forms[0]?.value}
                               </dd>
                             </div>
                           )}
@@ -1684,16 +1683,20 @@ export function ImportDeck() {
                           <ul className={styles.exercisePreview}>
                             {preview.exercises.map((key) => {
                               const template = getStudyCardTemplate(key);
+                              const fields = {
+                                ...preview.mapped!,
+                                ...studyFields(preview.mapped!),
+                              };
                               return (
                                 <li key={key}>
                                   <strong>{t(template.labelKey)}</strong>
                                   <p>
-                                    {preview.mapped![template.promptField]}
+                                    {fields[template.promptField]}
                                     <span aria-label={t("importDeck.answer")}>
                                       {" "}
                                       →{" "}
                                     </span>
-                                    {preview.mapped![template.answerField]}
+                                    {fields[template.answerField]}
                                   </p>
                                 </li>
                               );

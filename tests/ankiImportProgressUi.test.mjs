@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
 import * as tsFsrs from "ts-fsrs";
+import * as studyFields from "../src/lib/vocabulary/studyFields.ts";
 import * as templates from "../src/lib/review/templates.ts";
-import * as mapping from "../src/lib/anki/import/mapping.ts";
+import { mapping } from "./helpers/importMapping.mjs";
 import * as clientHelpers from "../src/lib/anki/import/clientHelpers.ts";
 const clientTransport = loadSource(
   new URL("../src/lib/anki/import/clientTransport.ts", import.meta.url),
@@ -364,6 +365,7 @@ async function setup(t, pkg = fixture(), saved, controls = {}) {
       },
     },
     "@/lib/review/templates": templates,
+    "@/lib/vocabulary/studyFields": studyFields,
     "./ImportDeck.module.css": { default: {} },
   });
   const harness = {

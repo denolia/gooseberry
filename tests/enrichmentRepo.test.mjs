@@ -58,7 +58,7 @@ beforeEach(async () => {
     [wordSetId, userId],
   );
   await client.query(
-    "INSERT INTO word_set_item(id,word_set_id,anki_note_guid,original,translation,position) VALUES ($1,$2,'one','monikko','множественное число',0),($3,$2,'two','kissa','кот',1)",
+    "INSERT INTO word_set_item(id,word_set_id,content_kind,word_details,anki_note_guid,original,translation,position) VALUES ($1,$2,'word',jsonb_build_object('forms',jsonb_build_array()),'one','monikko','множественное число',0),($3,$2,'word',jsonb_build_object('forms',jsonb_build_array()),'two','kissa','кот',1)",
     [itemId, wordSetId, otherItemId],
   );
 });
@@ -129,7 +129,7 @@ test("saving a reviewed proposal changes only missing requested fields and keeps
   const [item] = (
     await client.query("SELECT * FROM word_set_item WHERE id=$1", [itemId])
   ).rows;
-  assert.equal(item.word_forms, "monikot");
+  assert.equal(item.word_details.forms[0].value, "monikot");
   assert.equal(item.original, "monikko");
   assert.equal(item.content_revision, 1);
   assert.equal(item.field_origins.wordForms.origin, "ai");
@@ -175,7 +175,7 @@ test("an edit between proposal review and atomic save never marks the proposal a
   const [item] = (
     await client.query("SELECT * FROM word_set_item WHERE id=$1", [itemId])
   ).rows;
-  assert.equal(item.word_forms, "");
+  assert.equal(item.word_details.forms.length, 0);
   assert.equal(item.comments, "concurrent user edit");
   assert.equal(
     (await repo.getEnrichmentRequest(userId, itemId, input.requestKey)).status,
@@ -256,11 +256,12 @@ test("a generated example pair preserves existing unpaired source examples", asy
     await client.query("SELECT * FROM word_set_item WHERE id=$1", [itemId])
   ).rows;
   assert.equal(item.example_pairs.length, 2);
-  assert.deepEqual(item.example_pairs[0], {
+  assert.equal(item.study_example_index, null);
+  assert.deepEqual(item.example_pairs[1], {
     sample: "Sana on monikossa.",
     translation: "Слово во множественном числе.",
   });
-  assert.equal(item.example_pairs[1].translation, "");
+  assert.equal(item.example_pairs[0].translation, "");
 });
 
 test("full content edits preserve unchanged field provenance and stale revisions cannot mutate content", async () => {
@@ -271,19 +272,20 @@ test("full content edits preserve unchanged field provenance and stale revisions
     "UPDATE word_set_item SET field_origins=field_origins || $2::jsonb WHERE id=$1",
     [itemId, JSON.stringify({ original: { origin: "imported" } })],
   );
+  const set = { id: wordSetId, userId };
   const content = {
     original: "monikko",
     translation: "множественное число",
-    wordForms: "monikot",
-    sample: "",
-    sampleTranslation: "",
+    contentKind: "word",
+    wordDetails: { forms: [{ value: "monikot" }] },
+    examplePairs: [],
+    studyExampleIndex: null,
     comments: "",
     tags: "learner-tag",
-    contentRevision: 1,
   };
-  assert.deepEqual(await words.updateWordSetItem(wordSetId, itemId, content), {
-    id: itemId,
-  });
+  const saved = await words.updateWordSetItem(set, itemId, 1, content);
+  assert.equal(saved.id, itemId);
+  assert.equal(saved.contentRevision, 2);
   const [item] = (
     await client.query("SELECT * FROM word_set_item WHERE id=$1", [itemId])
   ).rows;
@@ -292,7 +294,7 @@ test("full content edits preserve unchanged field provenance and stale revisions
   assert.equal(item.field_origins.original.origin, "imported");
   assert.equal(item.field_origins.tags.origin, "edited");
   assert.equal(
-    await words.updateWordSetItem(wordSetId, itemId, {
+    await words.updateWordSetItem(set, itemId, 1, {
       ...content,
       tags: "stale overwrite",
     }),

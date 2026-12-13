@@ -1,3 +1,4 @@
+import { isCompleteExample, type VocabularyNote } from "@/lib/vocabulary/note";
 import type { MessageKey } from "@/i18n/messages";
 import { z } from "zod";
 
@@ -47,6 +48,19 @@ export const EnrichmentProposalSchema = z.object({
 });
 export type EnrichmentProposal = z.infer<typeof EnrichmentProposalSchema>;
 export type EnrichmentContent = Record<EnrichmentField, string>;
+
+// Existing complete examples count as filled even when recall is disabled.
+export function enrichmentContent(note: VocabularyNote): EnrichmentContent {
+  const example = note.examplePairs.find(isCompleteExample);
+  return {
+    original: note.original,
+    translation: note.translation,
+    comments: note.comments,
+    wordForms: note.wordDetails.forms.map((form) => form.value).join(" · "),
+    sample: example?.sample ?? "",
+    sampleTranslation: example?.translation ?? "",
+  };
+}
 
 export function missingEnrichmentFields(
   content: EnrichmentContent,

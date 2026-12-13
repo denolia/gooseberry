@@ -4,7 +4,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import { z } from "zod";
-import * as enrichment from "../src/lib/anki/enrichment.ts";
+import { enrichment } from "./helpers/enrichment.mjs";
 import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 const bodies = loadSource(
   new URL("../src/lib/http/readJson.ts", import.meta.url),
@@ -115,7 +115,12 @@ function loadRoute({
         getEnrichmentItem: async (...args) => {
           calls.lookups.push(args);
           return {
-            item: { ...item, contentRevision: 2 },
+            item: {
+              ...item,
+              wordDetails: { forms: [] },
+              examplePairs: [],
+              contentRevision: 2,
+            },
             sourceLang: "fi",
             targetLang: "ru",
             sourceFields: {},
