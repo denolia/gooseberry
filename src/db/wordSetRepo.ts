@@ -4,6 +4,7 @@ import { getDb } from "@/db/drizzle";
 import { studyCard, wordSet, wordSetItem } from "@/db/schema";
 import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import { STUDY_CARD_TEMPLATE_KEYS } from "@/lib/review/templates";
+import type { Example } from "@/lib/vocabulary/note";
 
 export async function createWordSet(input: {
   userId: string;
@@ -184,7 +185,7 @@ export async function updateWordSetItem(
     comments?: string;
     tags?: string;
     position?: number;
-    examplePairs?: { sample: string; translation: string }[];
+    examplePairs?: Example[];
     contentRevision?: number;
   },
 ) {

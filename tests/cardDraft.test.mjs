@@ -6,6 +6,72 @@ import {
   fieldsFromDraft,
   studyFieldsFromDraft,
 } from "../src/app/utils/cardDraft.ts";
+import {
+  NewVocabularyNoteSchema,
+  VocabularyNoteSchema,
+} from "../src/lib/vocabulary/note.ts";
+
+const vocabularyNote = {
+  contentKind: "word",
+  original: "olla",
+  translation: "to be",
+  tags: "verb",
+  comments: "My note | unchanged",
+  wordDetails: {
+    forms: [{ value: "olen, olet" }],
+    usage: "A usage note.",
+  },
+  examplePairs: [
+    { sample: "Unpaired", translation: "", colloquial: "  " },
+    {
+      sample: "Minä olen kotona; entä sinä?",
+      translation: "I'm home; how about you?",
+      colloquial: "Mä oon kotona; entä sä?",
+    },
+  ],
+  studyExampleIndex: 1,
+};
+
+test("a saved note keeps forms, usage, personal notes and example wording separate", () => {
+  const saved = NewVocabularyNoteSchema.parse(vocabularyNote);
+  assert.deepEqual(saved.wordDetails.forms, vocabularyNote.wordDetails.forms);
+  assert.deepEqual(saved.wordDetails.idioms, []);
+  assert.equal(saved.wordDetails.usage, vocabularyNote.wordDetails.usage);
+  assert.equal(saved.comments, vocabularyNote.comments);
+  assert.deepEqual(saved.examplePairs, [
+    { sample: "Unpaired", translation: "" },
+    vocabularyNote.examplePairs[1],
+  ]);
+  assert.deepEqual(
+    VocabularyNoteSchema.parse(JSON.parse(JSON.stringify(saved))),
+    saved,
+  );
+});
+
+test("existing incomplete imports keep their text while new notes need both sides", () => {
+  const incomplete = { ...vocabularyNote, original: "  " };
+  assert.equal(VocabularyNoteSchema.parse(incomplete).original, "  ");
+  assert.equal(NewVocabularyNoteSchema.safeParse(incomplete).success, false);
+});
+
+test("only complete examples of words and phrases may be selected", () => {
+  for (const studyExampleIndex of [undefined, -1, 0, 0.5, 2]) {
+    const result = NewVocabularyNoteSchema.safeParse({
+      ...vocabularyNote,
+      studyExampleIndex,
+    });
+    assert.equal(result.success, false);
+    assert.deepEqual(result.error.issues[0].path, ["studyExampleIndex"]);
+  }
+  const sentence = { ...vocabularyNote, contentKind: "sentence" };
+  assert.equal(VocabularyNoteSchema.safeParse(sentence).success, false);
+  assert.equal(
+    VocabularyNoteSchema.parse({ ...sentence, studyExampleIndex: null })
+      .studyExampleIndex,
+    null,
+  );
+});
+
 const fields = {
   original: "entdecken",
   translation: "discover",

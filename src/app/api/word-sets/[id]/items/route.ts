@@ -17,6 +17,7 @@ import { generateAnkiGuid } from "@/lib/anki/guidGenerator";
 import { z } from "zod";
 
 import { CardFieldsSchema } from "@/app/utils/cardDraft";
+import { ExamplePairsSchema } from "@/lib/vocabulary/note";
 
 const AddItemsSchema = z.object({
   translationHistoryIds: z.array(z.string().uuid()),
@@ -32,15 +33,7 @@ const UpdateItemSchema = z.object({
   tags: z.string().max(2000).optional(),
   position: z.number().int().optional(),
   contentRevision: z.number().int().min(0).optional(),
-  examplePairs: z
-    .array(
-      z.object({
-        sample: z.string().max(50000),
-        translation: z.string().max(50000),
-      }),
-    )
-    .max(20)
-    .optional(),
+  examplePairs: ExamplePairsSchema.optional(),
 });
 
 const DeleteItemSchema = z.object({

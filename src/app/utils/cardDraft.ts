@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Example } from "@/lib/vocabulary/note";
 
 export const CardFieldsSchema = z.object({
   original: z.string().trim().min(1).max(10000),
@@ -11,12 +12,12 @@ export const CardFieldsSchema = z.object({
 });
 export type CardFields = z.infer<typeof CardFieldsSchema>;
 export type CardDraft = Omit<CardFields, "sample" | "sampleTranslation"> & {
-  examples: { sample: string; translation: string }[];
+  examples: Example[];
 };
 
 export function draftFromFields(
   fields: CardFields & {
-    examplePairs?: { sample: string; translation: string }[];
+    examplePairs?: Example[];
   },
 ): CardDraft {
   const samples = fields.sample ? fields.sample.split("; ") : [];

@@ -6,6 +6,7 @@ import {
   errorFromResponse,
 } from "@/i18n/errors";
 import type { UiMessage, MessageKey } from "@/i18n/messages";
+import type { Example } from "@/lib/vocabulary/note";
 
 import { useI18n } from "@/i18n/client";
 
@@ -46,7 +47,7 @@ interface WordSetItem {
   position: number;
   sourceNoteKey: string | null;
   contentRevision: number;
-  examplePairs: { sample: string; translation: string }[];
+  examplePairs: Example[];
   fieldOrigins: Record<string, { origin?: string }>;
   review: {
     cardCount: number;

@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { SerializedFsrsStateProjection } from "@/lib/review/fsrs";
+import type { Example } from "@/lib/vocabulary/note";
 
 const bytea = customType<{ data: Uint8Array; driverData: unknown }>({
   dataType() {
@@ -233,7 +234,7 @@ export const wordSetItem = pgTable(
     sourceNoteKey: text("source_note_key"),
     importJobId: uuid("import_job_id"),
     examplePairs: jsonb("example_pairs")
-      .$type<{ sample: string; translation: string }[]>()
+      .$type<Example[]>()
       .default([])
       .notNull(),
     contentRevision: integer("content_revision").default(0).notNull(),

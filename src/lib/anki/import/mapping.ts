@@ -1,6 +1,7 @@
 import type { UiMessage } from "@/i18n/messages";
 import type { AnkiNote, AnkiNoteType } from "./readerTypes";
 import type { StudyCardTemplateKey } from "@/lib/review/templates";
+import type { Example } from "@/lib/vocabulary/note";
 
 export type FieldMapping = { fields: number[]; separator: string };
 export type NoteTypeMapping = {
@@ -24,7 +25,7 @@ export type ImportMappedContent = {
   sampleTranslation: string;
   comments: string;
   tags: string;
-  examplePairs: { sample: string; translation: string }[];
+  examplePairs: Example[];
   fieldOrigins: Record<string, unknown>;
   needsAttention: string[];
   skipped: boolean;
