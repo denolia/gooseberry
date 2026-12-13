@@ -9,6 +9,8 @@ import {
 import {
   NewVocabularyNoteSchema,
   VocabularyNoteSchema,
+  defaultStudyExampleIndex,
+  editExamples,
 } from "../src/lib/vocabulary/note.ts";
 
 const vocabularyNote = {
@@ -70,6 +72,80 @@ test("only complete examples of words and phrases may be selected", () => {
       .studyExampleIndex,
     null,
   );
+});
+
+const another = { sample: "Olen täällä.", translation: "I'm here." };
+
+test("new words and phrases default to the first complete example, sentences never do", () => {
+  const examples = [...vocabularyNote.examplePairs, another];
+  for (const kind of ["word", "phrase"]) {
+    assert.equal(defaultStudyExampleIndex(kind, examples), 1);
+    assert.equal(defaultStudyExampleIndex(kind, []), null);
+    assert.equal(
+      defaultStudyExampleIndex(kind, [{ sample: "  ", translation: "Here" }]),
+      null,
+    );
+  }
+  assert.equal(defaultStudyExampleIndex("sentence", examples), null);
+});
+
+test("No example survives adding and completing examples and reopening the note", () => {
+  for (const contentKind of ["word", "phrase", "sentence"]) {
+    const note = VocabularyNoteSchema.parse({
+      ...vocabularyNote,
+      contentKind,
+      studyExampleIndex: null,
+    });
+    const added = editExamples(note, { type: "add", example: another });
+    const updated = editExamples(added, {
+      type: "update",
+      index: 0,
+      changes: { translation: "Complete now" },
+    });
+    assert.equal(updated.examplePairs.length, 3);
+    assert.equal(VocabularyNoteSchema.parse(updated).studyExampleIndex, null);
+  }
+});
+
+test("selection follows the same row through moves, deletion and editing duplicate examples", () => {
+  const note = VocabularyNoteSchema.parse({
+    ...vocabularyNote,
+    examplePairs: [another, another, ...vocabularyNote.examplePairs],
+  });
+  const moved = editExamples(note, { type: "move", index: 3, to: 0 });
+  assert.equal(moved.studyExampleIndex, 2);
+  const removed = editExamples(moved, { type: "remove", index: 0 });
+  assert.equal(removed.studyExampleIndex, 1);
+  const updated = editExamples(removed, {
+    type: "update",
+    index: 1,
+    changes: { sample: "Olen tässä." },
+  });
+  assert.equal(updated.studyExampleIndex, 1);
+  assert.equal(updated.examplePairs[1].sample, "Olen tässä.");
+  assert.equal(note.examplePairs[1].sample, another.sample);
+});
+
+test("losing the chosen pair falls back to the first complete pair, then to none", () => {
+  const note = editExamples(VocabularyNoteSchema.parse(vocabularyNote), {
+    type: "add",
+    example: another,
+  });
+  const partial = editExamples(note, {
+    type: "update",
+    index: 1,
+    changes: { translation: "\t " },
+  });
+  assert.equal(partial.studyExampleIndex, 2);
+  assert.equal(partial.examplePairs[1].sample, note.examplePairs[1].sample);
+  const removed = editExamples(
+    { ...note, studyExampleIndex: 2 },
+    { type: "remove", index: 2 },
+  );
+  assert.equal(removed.studyExampleIndex, 1);
+  const last = editExamples(removed, { type: "remove", index: 1 });
+  assert.equal(last.studyExampleIndex, null);
+  assert.deepEqual(last.examplePairs, [note.examplePairs[0]]);
 });
 
 const fields = {

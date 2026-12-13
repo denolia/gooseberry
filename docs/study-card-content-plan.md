@@ -4,7 +4,7 @@
 
 ## Resume here
 
-**Next task** — [1.2](#1-note-model). Implement creation defaults and keep the selection in sync with example edits. No migration has run.
+**Next task** — [1.3](#1-note-model). Add note kinds to the template registry and verify exercise availability. No migration has run.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -47,7 +47,7 @@ A **note** is the saved word, phrase or sentence. An **exercise** has its own sc
 ### 1. Note model
 
 - [x] **1.1** Define the [shared schema](../src/lib/vocabulary/note.ts) using the [storage table](#storage). Extend the existing example type with optional `colloquial`. Store structured data and plain text only. Keep HTML in the UI.
-- [ ] **1.2** Implement the selection rules once. Distinguish the default applied on creation from a saved `null`. Reject negative, out-of-range and incomplete selections. Save the list and selection together.
+- [x] **1.2** Implement the selection rules once. Distinguish the default applied on creation from a saved `null`. Reject negative, out-of-range and incomplete selections. Save the list and selection together.
 - [ ] **1.3** Add allowed note kinds to the [template registry](../src/lib/review/templates.ts). Distinguish exercises allowed by kind from those currently usable with the available fields. Retain the existing introduction order and scheduling rules.
 - [ ] **1.4 Verify** — Cover selection, deletion, disabled examples, incomplete pairs, punctuation and the three exercise sets in [draft](../tests/cardDraft.test.mjs) and [template](../tests/studyCardTemplates.test.mjs) tests.
 
@@ -186,5 +186,6 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 1.2 | Added `defaultStudyExampleIndex` for creation and `editExamples` to update pairs and selection together. A saved **No example** survives edits. | 11 draft tests, type checking and focused lint passed. Storage and editor integration follow in steps 3 and 4. |
 | 2026-12-13 | 1.1 | Defined the structured note and shared example schema. New notes require both sides. Existing imports can keep incomplete text. | 7 draft tests and `pnpm typecheck` passed. Database columns are unchanged. |
 | 2026-12-13 | Planning | Agreed on one saved format, optional colloquial wording, shared **No example** and a one-time migration. | 192 existing tests passed during design review. In-memory checks covered selection, JSONB matching and Anki counts. These establish the baseline only. Implementation and migration remain open. |
