@@ -20,7 +20,7 @@ export function StudyActivitySummary({
   const { t } = useI18n();
   const counterRef = useRef<HTMLSpanElement>(null);
   const date = activity?.today.date;
-  const leaves = activity?.today.leaves;
+  const leaves = activity?.totalLeaves;
   const previous = useRef({ date, leaves });
   useEffect(() => {
     const last = previous.current;
@@ -49,18 +49,20 @@ export function StudyActivitySummary({
     return () => animation?.cancel();
   }, [date, leaves]);
   const leafLabel = activity
-    ? t("studyActivity.leavesToday", { count: activity.today.leaves })
+    ? t("studyActivity.totalLeaves", { count: activity.totalLeaves })
     : t("studyActivity.loading");
   const streakLabel = activity
     ? t("studyActivity.streak", { count: activity.currentStreak })
     : t("studyActivity.loading");
   const progress = activity?.today.progress ?? 0;
   // Remount only the fill on a new leaf/day, avoiding a backwards drain.
-  const progressCycle = activity ? `${date}:${leaves}` : "loading";
+  const progressCycle = activity
+    ? `${date}:${activity.today.leaves}`
+    : "loading";
   return (
     <section
       className={`${styles.summary} ${showProgress ? "" : styles.countersOnly}`}
-      aria-label={t("studyActivity.today")}
+      aria-label={t("studyActivity.summary")}
       aria-busy={!activity}
     >
       {showProgress && (

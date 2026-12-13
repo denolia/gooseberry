@@ -16,7 +16,7 @@ const base = {
     { date: "2026-11-10", completions: 27, leaves: 1 },
   ],
 };
-function render(query, locale = "en") {
+function render(query, locale = "en", component = "StudyActivityPanel") {
   const panel = loadSourceModule(
     "src/components/review/StudyActivityPanel.tsx",
     {
@@ -25,13 +25,28 @@ function render(query, locale = "en") {
       "./StudyActivityPanel.module.css": { default: {} },
     },
   );
-  return renderToStaticMarkup(createElement(panel.StudyActivityPanel));
+  return renderToStaticMarkup(createElement(panel[component]));
 }
 
-test("compact activity counters retain accessible labels, a meter and daily counts", () => {
+test("Study Sets keeps lifetime leaves and the current streak on a fresh day", () => {
+  const data = {
+    ...base,
+    today: { date: "2026-11-11", completions: 0, leaves: 0, progress: 0 },
+  };
+  const html = render({ data }, "en", "StudyActivityCounters");
+  assert.match(
+    html,
+    /aria-label="4 leaves in total" title="4 leaves in total"/,
+  );
+  assert.match(html, /<strong aria-hidden="true">4<\/strong>/);
+  assert.match(html, /aria-label="2 day streak"/);
+  assert.match(html, /<strong aria-hidden="true">2<\/strong>/);
+});
+
+test("activity summary shows lifetime leaves alongside daily progress and history", () => {
   const html = render({ data: base });
-  assert.match(html, /role="img" aria-label="1 leaf today"/);
-  assert.match(html, /<strong aria-hidden="true">1<\/strong>/);
+  assert.match(html, /role="img" aria-label="4 leaves in total"/);
+  assert.match(html, /<strong aria-hidden="true">4<\/strong>/);
   assert.match(html, /<strong>7<\/strong><span>\/ 20<\/span>/);
   assert.match(html, /role="img" aria-label="2 day streak"/);
   assert.match(
@@ -74,8 +89,8 @@ test("empty, loading and failed activity never invent rewards and failures offer
 
 test("activity text and calendar equivalents honor the Russian locale", () => {
   const html = render({ data: base }, "ru");
-  assert.match(html, /1 лист сегодня/);
+  assert.match(html, /4 листа за всё время/);
   assert.match(html, /Сохранено упражнений сегодня: 27/);
   assert.match(html, /История занятий/);
-  assert.doesNotMatch(html, /Study history|leaf today|Saved exercises/);
+  assert.doesNotMatch(html, /Study history|leaves in total|Saved exercises/);
 });

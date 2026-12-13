@@ -1112,8 +1112,8 @@
     "description": "История занятий и прогресс по дням."
   },
   "studyActivity": {
-    "today": "Занятия сегодня",
-    "leavesToday": "{count, plural, one {# лист сегодня} few {# листа сегодня} many {# листьев сегодня} other {# листа сегодня}}",
+    "summary": "Учебная активность",
+    "totalLeaves": "{count, plural, one {# лист за всё время} few {# листа за всё время} many {# листьев за всё время} other {# листа за всё время}}",
     "streak": "Серия: {count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
     "nextLeaf": "Прогресс до следующего листа",
     "progress": "Сохранено упражнений сегодня: {count} · До следующего листа: {progress}/20",

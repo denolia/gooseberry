@@ -1112,8 +1112,8 @@
     "description": "See your study history and daily progress."
   },
   "studyActivity": {
-    "today": "Today’s study",
-    "leavesToday": "{count, plural, one {# leaf today} other {# leaves today}}",
+    "summary": "Study activity",
+    "totalLeaves": "{count, plural, one {# leaf in total} other {# leaves in total}}",
     "streak": "{count, plural, one {# day streak} other {# day streak}}",
     "nextLeaf": "Progress toward the next leaf",
     "progress": "{count, plural, one {# saved exercise today} other {# saved exercises today}} · {progress}/20 toward the next leaf",
