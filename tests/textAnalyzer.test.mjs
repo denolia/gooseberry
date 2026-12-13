@@ -1,3 +1,6 @@
+import { cardDraft, finnishTranslation } from "./helpers/cardDraft.mjs";
+import { readJsonLines } from "../src/app/utils/readJsonLines.ts";
+import { TranslationResponseSchema } from "../src/app/utils/translationSchema.ts";
 import { messageErrors, i18n } from "./helpers/i18n.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -314,20 +317,10 @@ function setup(
       "@/components/anki/TranslationCard": {
         TranslationCard: "TranslationCard",
       },
-      "@/app/utils/cardDraft": {
-        noteFromTranslation() {
-          throw new Error("Unexpected card preparation");
-        },
-      },
-      "@/app/utils/readJsonLines": {
-        readJsonLines() {
-          throw new Error("Unexpected translation stream");
-        },
-      },
+      "@/app/utils/cardDraft": cardDraft,
+      "@/app/utils/readJsonLines": { readJsonLines },
       "@/app/utils/textAnalysisSchema": textAnalysis,
-      "@/app/utils/translationSchema": {
-        TranslationResponseSchema: { parse: (value) => value },
-      },
+      "@/app/utils/translationSchema": { TranslationResponseSchema },
       "@/components/ui/Languages": languages,
       "@/components/ui/BottomPanelLayout": { BottomPanelLayout },
       "@/lib/languages/useLanguages": { useLanguages: () => pair },
@@ -1042,6 +1035,28 @@ test("selection Listen waits for audio readiness then closes actions and reads t
   assert.equal(ui.followOptions.suspended, false);
   await ui.settle();
   assert.equal(ui.popup(), undefined);
+});
+
+test("Reader prepares the same Finnish note as Translate from the streamed result", async (t) => {
+  const ui = setup(t, {
+    response: ({ url }) =>
+      url === "/api/translate"
+        ? Response.json({ type: "result", response: finnishTranslation })
+        : Response.json(analysis(finnishTranslation.original, [0, 2])),
+  });
+  await ui.ready();
+  ui.language("Finnish", "Russian");
+  await ui.open("mä oon kotona.");
+  ui.select([0, 2]);
+  ui.tokens().props.onMouseUp();
+  await ui.settle();
+  ui.translate();
+  await ui.settle();
+  const card = nodes(ui.popup(), (node) => node.type === "TranslationCard")[0];
+  const draft = await card.props.prepareCard();
+  assert.deepEqual(draft, cardDraft.noteFromTranslation(finnishTranslation));
+  assert.equal(draft.studyExampleIndex, 0);
+  assert.deepEqual(draft.examplePairs, finnishTranslation.example_usage);
 });
 
 test("Translate and Retry are explicit, results have only the card translation action, and reselection returns to actions", async (t) => {

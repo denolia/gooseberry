@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
 import * as note from "../src/lib/vocabulary/note.ts";
-import { cardDraft } from "./helpers/cardDraft.mjs";
+import { cardDraft, finnishTranslation } from "./helpers/cardDraft.mjs";
 
 const noteClient = loadSource(
   new URL("../src/components/anki/noteClient.ts", import.meta.url),
@@ -666,9 +666,21 @@ test("lazy prepared cards still save once and later editor changes PATCH the sam
 });
 
 test("changing only the study selection sends the saved revision and keeps every example", async (t) => {
-  const card = setup(t);
-  await card.click("Save card to “German”");
-  await card.click("Edit card in “German”");
+  const card = setup(
+    t,
+    { response: finnishTranslation, sourceLang: "fi" },
+    {
+      data: [
+        { id: "set-1", name: "Finnish", sourceLang: "fi", targetLang: "ru" },
+      ],
+    },
+  );
+  await card.click("Save card to “Finnish”");
+  assert.deepEqual(
+    card.requests[0].body.card.examplePairs,
+    finnishTranslation.example_usage,
+  );
+  await card.click("Edit card in “Finnish”");
   const editor = nodes(card.render(), (node) => node.type === "CardEditor")[0];
   const saved = editor.props.value;
   assert.equal(saved.studyExampleIndex, 0);

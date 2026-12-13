@@ -788,39 +788,50 @@ test("a sentence retaining five schedules only serves and counts the two directi
   );
 });
 
-test("disabling a selected example blocks grading, then a different selection resumes the same schedule", async () => {
-  const set = await makeSet();
-  const words = load("@/db/wordSetRepo");
-  const { noteContent } = load("@/lib/vocabulary/note");
-  const original = noteContent(await words.getWordSetItem(set.itemId));
-  const owner = { id: set.id, userId };
-  const opened = await activate(set, "example");
-  await words.updateWordSetItem(owner, set.itemId, 0, {
-    ...original,
-    studyExampleIndex: null,
+for (const kind of ["word", "phrase"])
+  test(`pausing and switching a ${kind} example preserves the exercise, schedule and review history`, async () => {
+    const set = await makeSet();
+    await client.query("UPDATE word_set_item SET content_kind=$1 WHERE id=$2", [
+      kind,
+      set.itemId,
+    ]);
+    await client.query(
+      `INSERT INTO review_event (user_id,study_card_id,rating,reviewed_at,source) VALUES
+      ($1,$2,3,'2026-01-01','gooseberry')`,
+      [userId, set.cards.example],
+    );
+    const history = async () =>
+      (await client.query("SELECT * FROM review_event")).rows;
+    const before = await history();
+    const words = load("@/db/wordSetRepo");
+    const { noteContent } = load("@/lib/vocabulary/note");
+    const original = noteContent(await words.getWordSetItem(set.itemId));
+    const owner = { id: set.id, userId };
+    const opened = await activate(set, "example");
+    await words.updateWordSetItem(owner, set.itemId, 0, {
+      ...original,
+      studyExampleIndex: null,
+    });
+    await assert.rejects(grade(set, opened), repo.ReviewCardNotFoundError);
+    const paused = await queue(set);
+    assert.ok(
+      paused.every(
+        (card) => card.templateKey !== "example" && card.sample === "",
+      ),
+    );
+    assert.deepEqual(await history(), before);
+    await words.updateWordSetItem(owner, set.itemId, 1, {
+      ...original,
+      examplePairs: [
+        ...original.examplePairs,
+        { sample: "Other", translation: "Anderes" },
+      ],
+      studyExampleIndex: 1,
+    });
+    const resumed = (await queue(set)).find((c) => c.templateKey === "example");
+    assert.equal(resumed.id, opened.card.id);
+    assert.equal(resumed.sample, "Other");
+    assert.equal(resumed.sampleTranslation, "Anderes");
+    assert.deepEqual(resumed.state, opened.card.state);
+    assert.deepEqual(await history(), before);
   });
-  await assert.rejects(grade(set, opened), repo.ReviewCardNotFoundError);
-  const paused = await queue(set);
-  assert.ok(
-    paused.every(
-      (card) => card.templateKey !== "example" && card.sample === "",
-    ),
-  );
-  assert.equal(
-    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
-    0,
-  );
-  await words.updateWordSetItem(owner, set.itemId, 1, {
-    ...original,
-    examplePairs: [
-      ...original.examplePairs,
-      { sample: "Other", translation: "Anderes" },
-    ],
-    studyExampleIndex: 1,
-  });
-  const resumed = (await queue(set)).find((c) => c.templateKey === "example");
-  assert.equal(resumed.id, opened.card.id);
-  assert.equal(resumed.sample, "Other");
-  assert.equal(resumed.sampleTranslation, "Anderes");
-  assert.deepEqual(resumed.state, opened.card.state);
-});

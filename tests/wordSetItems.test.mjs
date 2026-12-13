@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPostgresFixture } from "./helpers/postgres.mjs";
-import { BaseTranslationResponseSchema } from "../src/app/utils/translationSchema.ts";
+import { cardDraft, finnishTranslation } from "./helpers/cardDraft.mjs";
 
 test("note API scopes writes and history by owner and language, returning saved selections and revisions", async (t) => {
   const owner = crypto.randomUUID();
@@ -22,7 +22,7 @@ test("note API scopes writes and history by owner and language, returning saved 
     userId: owner,
     name: "Finnish",
     sourceLang: "fi",
-    targetLang: "en",
+    targetLang: "ru",
   });
   const route = load("@/app/api/word-sets/[id]/items/route");
   const single = load("@/app/api/word-sets/[id]/items/[itemId]/route");
@@ -38,27 +38,13 @@ test("note API scopes writes and history by owner and language, returning saved 
       }),
       { params: Promise.resolve({ id: set.id }) },
     );
-  const pair = {
-    sample: "Minä olen.",
-    colloquial: "Mä oon.",
-    translation: "I am.",
-  };
-  const card = {
-    original: "olla",
-    translation: "be",
-    contentKind: "word",
-    tags: "verb",
-    comments: "",
-    wordDetails: {},
-    examplePairs: [pair],
-    studyExampleIndex: 0,
-  };
-  const input = { sourceLang: "Finnish", targetLang: "English", card };
+  const card = cardDraft.noteFromTranslation(finnishTranslation);
+  const input = { sourceLang: "Finnish", targetLang: "Russian", card };
   userId = other;
   assert.equal((await send("POST", input)).status, 404);
   userId = owner;
   assert.equal(
-    (await send("POST", { ...input, targetLang: "Russian" })).status,
+    (await send("POST", { ...input, targetLang: "English" })).status,
     400,
   );
   const stale = await send("POST", {
@@ -72,7 +58,7 @@ test("note API scopes writes and history by owner and language, returning saved 
   );
   const created = await (await send("POST", input)).json();
   assert.equal(created.item.contentRevision, 0);
-  assert.deepEqual(created.item.examplePairs, [pair]);
+  assert.deepEqual(created.item.examplePairs, finnishTranslation.example_usage);
   const update = { ...card, itemId: created.item.id, studyExampleIndex: null };
   const oldClient = await send("PATCH", update);
   assert.equal(oldClient.status, 400);
@@ -101,23 +87,21 @@ test("note API scopes writes and history by owner and language, returning saved 
   assert.equal(duplicate.skippedCount, 1);
   assert.deepEqual(duplicate.item, changed.item);
 
+  const switchSelection = await send("PATCH", {
+    ...update,
+    contentRevision: changed.item.contentRevision,
+    studyExampleIndex: 1,
+  });
+  assert.equal(switchSelection.status, 200);
+  const reopened = (await (await read(created.item.id)).json()).item;
+  assert.equal(reopened.studyExampleIndex, 1);
+  assert.deepEqual(reopened.examplePairs, finnishTranslation.example_usage);
+
   const history = async (user, lang) => {
-    const response = {
-      original: card.original,
-      translation: card.translation,
-      type: "verb",
-      content_kind: "word",
-      details: Object.fromEntries(
-        Object.keys(BaseTranslationResponseSchema.shape.details.shape).map(
-          (k) => [k, null],
-        ),
-      ),
-      example_usage: [pair],
-    };
     return (
       await client.query(
-        "INSERT INTO translation_history (user_id,source_lang,target_lang,input_text,response_json) VALUES ($1,$2,'en','olla',$3) RETURNING id",
-        [user, lang, JSON.stringify(response)],
+        "INSERT INTO translation_history (user_id,source_lang,target_lang,input_text,response_json) VALUES ($1,$2,'ru',$3,$4) RETURNING id",
+        [user, lang, card.original, JSON.stringify(finnishTranslation)],
       )
     ).rows[0].id;
   };
@@ -129,6 +113,6 @@ test("note API scopes writes and history by owner and language, returning saved 
   assert.equal((await (await addHistory(id)).json()).skippedCount, 1);
   const saved = await repo.getWordSetItems(set.id);
   assert.equal(saved.length, 2);
-  assert.deepEqual(saved[1].examplePairs, [pair]);
+  assert.deepEqual(saved[1].examplePairs, finnishTranslation.example_usage);
   assert.equal(saved[1].studyExampleIndex, 0);
 });

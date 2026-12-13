@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Step 3 complete · Step 4 in progress**
+**Last updated 13 December 2026 · Step 4 complete**
 
 ## Resume here
 
-**Next task** — [4.4](#4-capture-and-editing). Verify Finnish capture, selection changes and schedule preservation. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
+**Next task** — [5.1](#5-study-display). Send only the selected study content and permitted details with each exercise. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -13,7 +13,7 @@
 | [1. Note model](#1-note-model) | Done | — | One validated format covers all three kinds and example choices. |
 | [2. Migration](#2-migration) | Done locally | 1 | Existing content converts safely in an isolated database. |
 | [3. Storage and exercises](#3-storage-and-exercises) | Done | 1–2 | Saves, imports, queues and counts enforce the same rules. |
-| [4. Capture and editing](#4-capture-and-editing) | In progress | 3 | Translate, Reader and the library save the same content. |
+| [4. Capture and editing](#4-capture-and-editing) | Done | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
 | [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
@@ -84,7 +84,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 - [x] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
 - [x] **4.3a** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Enable Save for selection-only edits.
 - [x] **4.3b** Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
-- [ ] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
+- [x] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
 
 ### 5. Study display
 
@@ -199,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 4.4 | Checked one Finnish phrase through Translate, the Reader response stream and bulk history. Reopened the edited note and verified the selection. For both words and phrases, pausing and switching recall kept the same exercise, review history and schedule. | 98 focused tests and changed-file lint passed. Interactive checks remain in 8.2. |
 | 2026-12-13 | 4.3b | Extracted the saved-card form for the library and study. Translate, Reader and the library share revision-aware saves and explicit conflict recovery. A failed reload keeps the draft. | 13 focused tests passed, including a failed reload, retry and subsequent edit. Type checking, translations and focused lint passed. |
 | 2026-12-13 | 4.3b (API) | Added an owner-checked single-note reload with the current revision, a distinct conflict message and a refresh prompt for outdated saves. | Note API test, typecheck and translations passed. |
 | 2026-12-13 | 3.5, 4.2 and part of 4.3 | Translate, Reader and bulk saves now use one note mapper. Editors retain the opening revision, support kind correction, colloquial text and selection-only changes, and hide selection on sentences. Both export paths now read the structured fields. | All 633 tests in the full run passed. Additional focused tests passed for selection-only edits and recall resumption. Type checking, 1,079 translations and changed-file lint passed. Interactive verification and the APKG sentence marker remain open. |
