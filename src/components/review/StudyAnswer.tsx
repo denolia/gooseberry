@@ -130,8 +130,8 @@ export function StudyAnswer({
       <div
         className={`${styles.wordRow} ${audio ? styles.wordRowWithAudio : ""}`}
       >
-        <h2 lang={answerLanguage}>{answer}</h2>
         {audio}
+        <h2 lang={answerLanguage}>{answer}</h2>
       </div>
       {(isForms || isExample) && (
         <p className={styles.answerContext}>

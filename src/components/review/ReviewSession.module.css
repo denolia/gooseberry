@@ -207,39 +207,41 @@
 }
 
 .wordRow {
-  display: grid;
+  display: flow-root;
   width: 100%;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  justify-items: center;
+}
+
+.wordRow h2 {
+  margin-inline: auto;
 }
 
 .wordRowWithAudio {
   --listen-column-width: 9.5rem;
-  grid-template-columns:
-    var(--listen-column-width) minmax(0, 1fr)
-    var(--listen-column-width);
-  column-gap: 0.5rem;
 }
 
-.wordRow h2 {
-  min-width: 0;
-  width: 100%;
-  margin-top: 0;
-}
-
-.wordRowWithAudio h2 {
-  grid-area: 1 / 2;
+/* Balance the button on short prompts. Longer text can use the full width
+   as soon as it clears the control. */
+.wordRowWithAudio::before {
+  content: "";
+  float: inline-start;
+  width: var(--listen-column-width);
+  height: 2.75rem;
+  margin-inline-end: 0.5rem;
 }
 
 .wordRow .listenControl {
-  grid-area: 1 / 3;
-  align-self: center;
-  justify-self: end;
+  float: inline-end;
+  width: var(--listen-column-width);
+  min-height: 2.75rem;
+  margin: 0;
+  margin-inline-start: 0.5rem;
   justify-content: flex-end;
-  max-width: 100%;
-  margin-top: 0;
   text-align: end;
+}
+
+.wordRowWithAudio h2 {
+  padding-block: max(0px, (2.75rem - 1lh) / 2);
+  text-wrap: pretty;
 }
 
 .listenControl button {
@@ -354,20 +356,27 @@
   margin-inline-end: 0.25rem;
 }
 
-.example,
-.variants {
-  display: grid;
-  gap: 0.5rem;
+.variants,
+.variants > span {
+  display: block;
+}
+
+.variants > span + span,
+.example p + p {
+  margin-top: 0.5rem;
 }
 
 .example {
   width: min(100%, 60ch);
   color: var(--foreground);
-  font-size: 1.125rem;
-  font-weight: 500;
   line-height: 1.5;
   text-align: start;
   text-wrap: pretty;
+}
+
+.example p:first-child {
+  font-size: 1.125rem;
+  font-weight: 500;
 }
 
 .example p + p {

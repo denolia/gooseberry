@@ -1074,8 +1074,8 @@ export function ReviewSession({
                 sourceVisibleOnPrompt && audio ? styles.wordRowWithAudio : ""
               }`}
             >
-              <h2 lang={promptLanguage}>{card[template.promptField]}</h2>
               {sourceVisibleOnPrompt && audio}
+              <h2 lang={promptLanguage}>{card[template.promptField]}</h2>
             </div>
             {template.requiresTyping && !revealed && (
               <div className={styles.typedAnswer}>

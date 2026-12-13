@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 14 December 2026 · Step 4 complete · Step 5 in progress**
+**Last updated 14 December 2026 · Step 5 complete**
 
 ## Resume here
 
-**Next task** — [5.4](#5-study-display). Refine wrapping around the audio button, finish the responsive checks and record the full suite. Release migration 0018 and the structured app together.
+**Next task** — [6.1](#6-editing-during-study). Add the study actions menu and open the shared editor in a dialog. Step 6 has not started. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -14,7 +14,7 @@
 | [2. Migration](#2-migration) | Done locally | 1 | Existing content converts safely in an isolated database. |
 | [3. Storage and exercises](#3-storage-and-exercises) | Done | 1–2 | Saves, imports, queues and counts enforce the same rules. |
 | [4. Capture and editing](#4-capture-and-editing) | Done | 3 | Translate, Reader and the library save the same content. |
-| [5. Study display](#5-study-display) | In progress | 3 | Each exercise shows the right content and details. |
+| [5. Study display](#5-study-display) | Done | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
 | [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
 | [8. Release checks](#8-release-checks) | Planned | 1–7 | Checks pass and the migration and rollback have been rehearsed. |
@@ -91,7 +91,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 - [x] **5.1** Include the selected example, applicable forms and permitted details on study cards returned by queue, activation and Undo. Omit unselected examples and editor-only fields. In the [queue response](../src/lib/review/routes.ts) keep `cards`, timing, scope and filter metadata. Remove the duplicate `card` copy of `cards[0]`. Activation and Undo still return a single `card`.
 - [x] **5.2** Extract the answer display from [ReviewSession](../src/components/review/ReviewSession.tsx). Match the [reference cards](#reference-cards). Keep audio, typed-answer feedback and the fixed rating bar. Leave scheduling and exposure in the session.
 - [x] **5.3** Add native `<details>` with **More details** in `<summary>`. Render only after reveal when relevant data exists. Start closed on every exercise. Use the existing response so opening it is immediate. Follow the [layout notes](#layout-notes).
-- [ ] **5.4 Verify** — Update the [queue test](../tests/reviewRoute.test.mjs). Check each kind with short and long text. Confirm the disclosure makes no request, resets on advance and never exposes grammar or examples excluded by the study rules.
+- [x] **5.4 Verify** — Update the [queue test](../tests/reviewRoute.test.mjs). Check each kind with short and long text. Confirm the disclosure makes no request, resets on advance and never exposes grammar or examples excluded by the study rules.
 
 ### 6. Editing during study
 
@@ -199,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-14 | 5.4 | Long text wraps below the audio control. Checked short and long words, phrases and sentences in an isolated Chrome preview with simulated review responses at mobile and desktop widths in both themes. Confirmed one Finnish translation, details reset and fixed controls. | All 641 tests passed in three batches. One Reader audio timer assertion failed in the first full run and passed alone and in its batch. Type checking, 1,090 messages and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. Live checks remain in step 8. |
 | 2026-12-14 | 5.3 | Added localized native More details after reveal. Short answers leave space above it. Keyboard activation of the disclosure does not rate a card. | Checked Space, Enter, no extra requests and a closed disclosure on advance in an isolated Chrome preview. Long prompts still reserve too much width beside audio on narrow screens. |
 | 2026-12-14 | 5.2 | Moved answer presentation into StudyAnswer. Forms and examples now have distinct spacing and labels. The headword translation stays hidden until reveal on forms and example recall. | All 42 session checks passed, including both Finnish versions, one translation, audio, typing and Undo. Type checking and focused lint passed. |
 | 2026-12-13 | 5.1 | Queue, activation and Undo share a study projection with labeled forms, one example and allowed details. Removed the duplicate first card in the queue response. | 116 review, exposure, route, session and Undo tests passed. Type checking and focused lint passed. |
