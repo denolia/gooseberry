@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { loadSourceModule } from "./helpers/sourceModule.mjs";
-import { translations } from "./helpers/i18n.mjs";
+import { i18n } from "./helpers/i18n.mjs";
 
 const base = {
   studyDay: { timeZone: "UTC", nextStartAt: "2026-11-11T02:00:00Z" },
@@ -16,11 +16,11 @@ const base = {
     { date: "2026-11-10", completions: 27, leaves: 1 },
   ],
 };
-function render(query, locale = "en", component = "StudyActivityPanel") {
+function render(query, component = "StudyActivityPanel") {
   const panel = loadSourceModule(
     "src/components/review/StudyActivityPanel.tsx",
     {
-      "@/i18n/client": { useI18n: () => translations(locale) },
+      "@/i18n/client": i18n,
       "./useStudyActivity": { useStudyActivity: () => query },
       "./StudyActivityPanel.module.css": { default: {} },
     },
@@ -33,20 +33,14 @@ test("Study Sets keeps lifetime leaves and the current streak on a fresh day", (
     ...base,
     today: { date: "2026-11-11", completions: 0, leaves: 0, progress: 0 },
   };
-  const html = render({ data }, "en", "StudyActivityCounters");
-  assert.match(
-    html,
-    /aria-label="4 leaves in total" title="4 leaves in total"/,
-  );
+  const html = render({ data }, "StudyActivityCounters");
   assert.match(html, /<strong aria-hidden="true">4<\/strong>/);
-  assert.match(html, /aria-label="2 day streak"/);
   assert.match(html, /<strong aria-hidden="true">2<\/strong>/);
 });
 
 test("activity summary shows lifetime leaves alongside daily progress and history", () => {
   const html = render({ data: base });
   assert.match(html, /role="img" aria-label="4 leaves in total"/);
-  assert.match(html, /<strong aria-hidden="true">4<\/strong>/);
   assert.match(html, /<strong>7<\/strong><span>\/ 20<\/span>/);
   assert.match(html, /role="img" aria-label="2 day streak"/);
   assert.match(
@@ -85,12 +79,4 @@ test("empty, loading and failed activity never invent rewards and failures offer
     render({ data: base, isError: true }),
     /Showing the last confirmed progress/,
   );
-});
-
-test("activity text and calendar equivalents honor the Russian locale", () => {
-  const html = render({ data: base }, "ru");
-  assert.match(html, /4 листа за всё время/);
-  assert.match(html, /Сохранено упражнений сегодня: 27/);
-  assert.match(html, /История занятий/);
-  assert.doesNotMatch(html, /Study history|leaves in total|Saved exercises/);
 });

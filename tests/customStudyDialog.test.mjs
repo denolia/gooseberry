@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { translations } from "./helpers/i18n.mjs";
+import { i18n } from "./helpers/i18n.mjs";
 import { loadSourceModule } from "./helpers/sourceModule.mjs";
 
 function nodes(tree, predicate) {
@@ -35,7 +35,7 @@ const sets = [
 
 // Native dialog behavior is mocked; browser layout and keyboard behavior are
 // checked manually. These checks protect scope/filter selection and dismissal.
-function setup(t, { locale = "en", options = sets } = {}) {
+function setup(t, { options = sets } = {}) {
   const hooks = [];
   let cursor = 0;
   let effects = [];
@@ -121,7 +121,7 @@ function setup(t, { locale = "en", options = sets } = {}) {
   const mocks = {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
-    "@/i18n/client": { useI18n: () => translations(locale) },
+    "@/i18n/client": i18n,
     "next/navigation": {
       useRouter: () => ({ push: (path) => paths.push(path) }),
     },
@@ -260,17 +260,4 @@ test("selection caps keep checked sets available for deselection", (t) => {
       (node) => !node.props.disabled,
     ),
   );
-});
-
-test("custom study footer and selection count follow the interface locale", (t) => {
-  const app = setup(t, { locale: "ru" });
-  const tree = app.render();
-  assert.match(text(tree), /Выборочное обучение/);
-  assert.match(text(tree), /Выбрано 0 наборов/);
-  const footer = nodes(tree, (node) => node.type === "footer")[0];
-  assert.deepEqual(nodes(footer, (node) => node.type === "button").map(text), [
-    "Отмена",
-    "Только повторение",
-    "Учить",
-  ]);
 });

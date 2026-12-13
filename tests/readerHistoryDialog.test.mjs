@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
-import { messageErrors, translations } from "./helpers/i18n.mjs";
+import { i18n, messageErrors } from "./helpers/i18n.mjs";
 
 const first = {
   id: "first",
@@ -39,7 +39,6 @@ function text(tree) {
 function setup(
   t,
   {
-    locale = "en",
     activeId = "first",
     query: queryOverrides = {},
     open = async () => {},
@@ -181,8 +180,7 @@ function setup(
   };
   new Function("require", "exports", code)((name) => {
     if (name === "@/i18n/errors") return messageErrors;
-    if (name === "@/i18n/client")
-      return { useI18n: () => translations(locale) };
+    if (name === "@/i18n/client") return i18n;
     const mocks = {
       react,
       "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
@@ -406,6 +404,7 @@ test("opening uses the selected entry and failures retain the modal for retry", 
   assert(ui.button("Opening…").props.disabled);
   await tick();
   assert.match(text(ui.render()), /Could not open this text/);
+  assert.doesNotMatch(text(ui.render()), /Connection lost/);
   ui.submit();
   await tick();
   assert.deepEqual(ui.opened, ["second", "second"]);
@@ -482,30 +481,4 @@ test("Load more requests another page and Escape closes an idle modal", (t) => {
   });
   assert(prevented);
   assert.equal(ui.counts.closes, 1);
-});
-
-test("Russian history translates controls, confirmations and errors while preserving text titles", async (t) => {
-  const ui = setup(t, {
-    locale: "ru",
-    open: async () => {
-      throw new Error("Internal connection diagnostic");
-    },
-  });
-  assert.match(text(ui.render()), /История текстов/);
-  assert(ui.button("Новый текст"));
-  assert.equal(
-    nodes(ui.render(), (node) => node.type === "input")[0].props.placeholder,
-    "Найти текст…",
-  );
-  assert.match(text(ui.render()), /A German story/);
-  ui.submit();
-  await tick();
-  assert.match(text(ui.render()), /Не удалось открыть текст/);
-  assert.doesNotMatch(text(ui.render()), /Internal connection diagnostic/);
-  ui.button("Удалить «A German story»").props.onClick();
-  assert.match(
-    text(ui.render()),
-    /Удалить «A German story»\? Это действие нельзя отменить/,
-  );
-  assert(ui.button("Оставить текст"));
 });

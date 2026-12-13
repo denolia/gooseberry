@@ -4,7 +4,6 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as nextIntl from "next-intl";
 import ts from "@typescript/typescript6";
-import * as languages from "../../src/components/ui/Languages.ts";
 import * as reviewModel from "../../src/lib/review/model.ts";
 import * as reviewSettings from "../../src/lib/review/settings.ts";
 import * as locales from "../../src/i18n/locale.ts";
@@ -53,21 +52,6 @@ export function loadProfileClient(dependencies = {}) {
   }).ProfileClient;
 }
 const ProfileClient = loadProfileClient();
-const { Header } = loadComponent("../../src/components/ui/Header.tsx", {
-  "next-auth/react": {
-    useSession: () => ({ data: { user: { name: "Test User" } } }),
-  },
-  "lucide-react": { ArrowRightLeft: () => null },
-  "@/components/ui/Languages": languages,
-  "@/lib/languages/useLanguages": {
-    useLanguages: () => ({
-      currentSourceLanguage: "English",
-      currentTargetLanguage: "Russian",
-    }),
-  },
-  "@/lib/languages/languageStore": { LanguageStore: {} },
-  "./Header.module.css": { default: {} },
-});
 
 export function profileFixture(locale = "en") {
   return {
@@ -103,7 +87,6 @@ export function renderProfile(locale) {
           throw error;
         },
       },
-      React.createElement(Header),
       React.createElement(ProfileClient, {
         initialProfile: profileFixture(locale),
       }),
