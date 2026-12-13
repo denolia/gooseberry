@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   STUDY_CARD_TEMPLATE_KEYS,
+  getAllowedStudyCardTemplateKeys,
+  getApplicableNoteTemplateKeys,
   getApplicableStudyCardTemplateKeys,
   getStudyCardTemplate,
 } from "../src/lib/review/templates.ts";
+import { VocabularyNoteSchema } from "../src/lib/vocabulary/note.ts";
 import {
   GOOSEBERRY_TEMPLATE_KEYS_BY_ORD,
   buildAnkiPackage,
@@ -21,6 +24,71 @@ const note = {
   sourceId: "note-1",
   guid: "template-test-note",
 };
+
+const structuredNote = VocabularyNoteSchema.parse({
+  contentKind: "word",
+  original: note.original,
+  translation: note.translation,
+  wordDetails: { forms: [{ label: "plural", value: note.wordForms }] },
+  examplePairs: [
+    { sample: "", translation: "Partial" },
+    { sample: note.sample, translation: note.sampleTranslation },
+  ],
+  studyExampleIndex: 1,
+  comments: note.comments,
+  tags: note.tags,
+});
+
+test("note kind limits exercises even when the note retains forms and examples", () => {
+  const directions = ["recognition", "production"];
+  for (const [contentKind, expected] of [
+    ["word", [...directions, "word_forms", "type_answer", "example"]],
+    ["phrase", [...directions, "type_answer", "example"]],
+    ["sentence", directions],
+  ]) {
+    const saved = VocabularyNoteSchema.parse({
+      ...structuredNote,
+      contentKind,
+      studyExampleIndex: contentKind === "sentence" ? null : 1,
+    });
+    assert.deepEqual(getAllowedStudyCardTemplateKeys(contentKind), expected);
+    assert.deepEqual(getApplicableNoteTemplateKeys(saved), expected);
+  }
+});
+
+test("No example pauses only recall and missing forms pause only forms", () => {
+  for (const contentKind of ["word", "phrase"]) {
+    const disabled = {
+      ...structuredNote,
+      contentKind,
+      studyExampleIndex: null,
+    };
+    const allowed = getAllowedStudyCardTemplateKeys(contentKind);
+    assert.ok(allowed.includes("example"));
+    assert.deepEqual(
+      getApplicableNoteTemplateKeys(disabled),
+      allowed.filter((key) => key !== "example"),
+    );
+    assert.deepEqual(
+      getApplicableNoteTemplateKeys({ ...disabled, studyExampleIndex: 1 }),
+      allowed,
+    );
+  }
+  const noForms = VocabularyNoteSchema.parse({
+    ...structuredNote,
+    wordDetails: {},
+  });
+  assert.deepEqual(getApplicableNoteTemplateKeys(noForms), [
+    "recognition",
+    "production",
+    "type_answer",
+    "example",
+  ]);
+  assert.deepEqual(
+    getApplicableNoteTemplateKeys({ ...noForms, original: " " }),
+    ["example"],
+  );
+});
 
 test("each exercise recalls the intended field rather than a sibling's answer", () => {
   const expected = {

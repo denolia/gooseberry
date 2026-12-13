@@ -1,17 +1,17 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Step 1 in progress**
+**Last updated 13 December 2026 · Step 1 complete**
 
 ## Resume here
 
-**Next task** — [1.3](#1-note-model). Add note kinds to the template registry and verify exercise availability. No migration has run.
+**Next task** — [2.1](#2-migration). Prepare the one-time conversion in an isolated database. No migration has run.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
 | Step | Status | Depends on | Finish when |
 | --- | --- | --- | --- |
-| [1. Note model](#1-note-model) | In progress | — | One validated format covers all three kinds and example choices. |
-| [2. Migration](#2-migration) | Planned | 1 | Existing content converts safely in an isolated database. |
+| [1. Note model](#1-note-model) | Done | — | One validated format covers all three kinds and example choices. |
+| [2. Migration](#2-migration) | Ready | 1 | Existing content converts safely in an isolated database. |
 | [3. Storage and exercises](#3-storage-and-exercises) | Planned | 1–2 | Saves, imports, queues and counts enforce the same rules. |
 | [4. Capture and editing](#4-capture-and-editing) | Planned | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
@@ -48,8 +48,8 @@ A **note** is the saved word, phrase or sentence. An **exercise** has its own sc
 
 - [x] **1.1** Define the [shared schema](../src/lib/vocabulary/note.ts) using the [storage table](#storage). Extend the existing example type with optional `colloquial`. Store structured data and plain text only. Keep HTML in the UI.
 - [x] **1.2** Implement the selection rules once. Distinguish the default applied on creation from a saved `null`. Reject negative, out-of-range and incomplete selections. Save the list and selection together.
-- [ ] **1.3** Add allowed note kinds to the [template registry](../src/lib/review/templates.ts). Distinguish exercises allowed by kind from those currently usable with the available fields. Retain the existing introduction order and scheduling rules.
-- [ ] **1.4 Verify** — Cover selection, deletion, disabled examples, incomplete pairs, punctuation and the three exercise sets in [draft](../tests/cardDraft.test.mjs) and [template](../tests/studyCardTemplates.test.mjs) tests.
+- [x] **1.3** Add allowed note kinds to the [template registry](../src/lib/review/templates.ts). Distinguish exercises allowed by kind from those currently usable with the available fields. Retain the existing introduction order and scheduling rules.
+- [x] **1.4 Verify** — Cover selection, deletion, disabled examples, incomplete pairs, punctuation and the three exercise sets in [draft](../tests/cardDraft.test.mjs) and [template](../tests/studyCardTemplates.test.mjs) tests.
 
 ### 2. Migration
 
@@ -186,6 +186,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 1.3–1.4 | Added kind limits to the registry and checked availability against the selected pair and forms. Introduction order and FSRS are unchanged. | 17 focused tests, all 627 project tests, type checking and lint on changed files passed. Project lint reports existing React errors in `TranslationSelector.tsx` and `WordInput.tsx`. |
 | 2026-12-13 | 1.2 | Added `defaultStudyExampleIndex` for creation and `editExamples` to update pairs and selection together. A saved **No example** survives edits. | 11 draft tests, type checking and focused lint passed. Storage and editor integration follow in steps 3 and 4. |
 | 2026-12-13 | 1.1 | Defined the structured note and shared example schema. New notes require both sides. Existing imports can keep incomplete text. | 7 draft tests and `pnpm typecheck` passed. Database columns are unchanged. |
 | 2026-12-13 | Planning | Agreed on one saved format, optional colloquial wording, shared **No example** and a one-time migration. | 192 existing tests passed during design review. In-memory checks covered selection, JSONB matching and Anki counts. These establish the baseline only. Implementation and migration remain open. |

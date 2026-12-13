@@ -1,4 +1,10 @@
 import type { MessageKey } from "@/i18n/messages";
+import type {
+  ContentKind,
+  VocabularyNote,
+  WordDetails,
+} from "@/lib/vocabulary/note";
+
 export const STUDY_CARD_TEMPLATE_KEYS = [
   "recognition",
   "production",
@@ -12,7 +18,7 @@ export type StudyCardTemplateKey = (typeof STUDY_CARD_TEMPLATE_KEYS)[number];
 export type StudyCardContent = {
   original: string;
   translation: string;
-  wordForms: string;
+  wordForms: string | WordDetails["forms"];
   sample: string;
   sampleTranslation: string;
 };
@@ -21,7 +27,7 @@ export type StudyCardContentField = keyof StudyCardContent;
 
 export type StudyCardTemplate = {
   key: StudyCardTemplateKey;
-
+  allowedKinds: readonly ContentKind[];
   labelKey: MessageKey;
   promptField: StudyCardContentField;
   answerField: StudyCardContentField;
@@ -34,7 +40,7 @@ export type StudyCardTemplate = {
 export const STUDY_CARD_TEMPLATES: readonly StudyCardTemplate[] = [
   {
     key: "recognition",
-
+    allowedKinds: ["word", "phrase", "sentence"],
     labelKey: "common.recognition",
     promptField: "original",
     answerField: "translation",
@@ -43,7 +49,7 @@ export const STUDY_CARD_TEMPLATES: readonly StudyCardTemplate[] = [
   },
   {
     key: "production",
-
+    allowedKinds: ["word", "phrase", "sentence"],
     labelKey: "common.production",
     promptField: "translation",
     answerField: "original",
@@ -52,7 +58,7 @@ export const STUDY_CARD_TEMPLATES: readonly StudyCardTemplate[] = [
   },
   {
     key: "word_forms",
-
+    allowedKinds: ["word"],
     labelKey: "importDeck.wordForms",
     promptField: "original",
     answerField: "wordForms",
@@ -61,7 +67,7 @@ export const STUDY_CARD_TEMPLATES: readonly StudyCardTemplate[] = [
   },
   {
     key: "type_answer",
-
+    allowedKinds: ["word", "phrase"],
     labelKey: "common.typeTheSource",
     promptField: "translation",
     answerField: "original",
@@ -70,7 +76,7 @@ export const STUDY_CARD_TEMPLATES: readonly StudyCardTemplate[] = [
   },
   {
     key: "example",
-
+    allowedKinds: ["word", "phrase"],
     labelKey: "common.exampleRecall",
     promptField: "sampleTranslation",
     answerField: "sample",
@@ -91,19 +97,42 @@ export function getStudyCardTemplate(
   return STUDY_CARD_TEMPLATES.find((template) => template.key === key)!;
 }
 
-export function isStudyCardApplicable(
-  key: StudyCardTemplateKey,
+export function getAllowedStudyCardTemplateKeys(
+  kind: ContentKind,
+): StudyCardTemplateKey[] {
+  return STUDY_CARD_TEMPLATES.filter((template) =>
+    template.allowedKinds.includes(kind),
+  ).map((template) => template.key);
+}
+
+// Anki imports without an explicit kind start as words.
+export function getApplicableStudyCardTemplateKeys(
   content: StudyCardContent,
-): boolean {
-  return getStudyCardTemplate(key).requiredFields.every(
-    (field) => content[field].trim().length > 0,
+  kind: ContentKind = "word",
+): StudyCardTemplateKey[] {
+  return getAllowedStudyCardTemplateKeys(kind).filter((key) =>
+    getStudyCardTemplate(key).requiredFields.every((field) => {
+      const value = content[field];
+      return typeof value === "string" ? !!value.trim() : value.length > 0;
+    }),
   );
 }
 
-export function getApplicableStudyCardTemplateKeys(
-  content: StudyCardContent,
+export function getApplicableNoteTemplateKeys(
+  note: VocabularyNote,
 ): StudyCardTemplateKey[] {
-  return STUDY_CARD_TEMPLATE_KEYS.filter((key) =>
-    isStudyCardApplicable(key, content),
+  const example =
+    note.studyExampleIndex === null
+      ? undefined
+      : note.examplePairs[note.studyExampleIndex];
+  return getApplicableStudyCardTemplateKeys(
+    {
+      original: note.original,
+      translation: note.translation,
+      wordForms: note.wordDetails.forms,
+      sample: example?.sample ?? "",
+      sampleTranslation: example?.translation ?? "",
+    },
+    note.contentKind,
   );
 }
