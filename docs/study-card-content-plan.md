@@ -1,18 +1,18 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Step 2 in progress**
+**Last updated 13 December 2026 · Steps 1–2 complete locally**
 
 ## Resume here
 
-**Next task** — [2.1](#2-migration). Connect the [conversion rules](../migrations/0018_study_card_content/convert.mjs) to a read-only preview and a transactional migration. No database migration has run.
+**Next task** — [3.1](#3-storage-and-exercises). Update Drizzle and the note write paths. Use the migrated PGlite schema for their tests. Only isolated, in-memory databases have been migrated. The running app still requires the old columns.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
 | Step | Status | Depends on | Finish when |
 | --- | --- | --- | --- |
 | [1. Note model](#1-note-model) | Done | — | One validated format covers all three kinds and example choices. |
-| [2. Migration](#2-migration) | In progress | 1 | Existing content converts safely in an isolated database. |
-| [3. Storage and exercises](#3-storage-and-exercises) | Planned | 1–2 | Saves, imports, queues and counts enforce the same rules. |
+| [2. Migration](#2-migration) | Done locally | 1 | Existing content converts safely in an isolated database. |
+| [3. Storage and exercises](#3-storage-and-exercises) | Ready | 1–2 | Saves, imports, queues and counts enforce the same rules. |
 | [4. Capture and editing](#4-capture-and-editing) | Planned | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
@@ -53,10 +53,22 @@ A **note** is the saved word, phrase or sentence. An **exercise** has its own sc
 
 ### 2. Migration
 
-- [ ] **2.1** Prepare ordered SQL changes in [migrations](../migrations) and a one-time conversion script. Add the new fields first. Keep the old fields available until conversion and validation finish. Record the exact commands for rehearsal and rollout here when they exist.
-- [ ] **2.2** Implement the [conversion rules](#conversion-rules). Provide a read-only preview that reports counts, uncertain kinds, ambiguous examples and invalid rows. Keep all old-format parsing inside the migration.
-- [ ] **2.3** Backfill missing allowed exercise identities once. Validate every converted row, enforce the new constraints, keep `example_pairs` and retire the flat `sample`, `sample_translation` and `word_forms` columns.
-- [ ] **2.4 Verify** — In [PGlite](../tests/helpers/postgres.mjs), seed a pre-migration database with edited notes, ambiguous punctuation, incomplete imports, Finnish history and reviews. Run the conversion between the SQL steps. Compare IDs, preserved text and progress with the original fixture. Also check a fresh database.
+- [x] **2.1** Prepare ordered SQL changes in [migrations](../migrations) and a one-time conversion script. Add the new fields first. Keep the old fields available until conversion and validation finish. Record the exact commands for rehearsal and rollout here when they exist.
+- [x] **2.2** Implement the [conversion rules](#conversion-rules). Provide a read-only preview that reports counts, uncertain kinds, ambiguous examples and invalid rows. Keep all old-format parsing inside the migration.
+- [x] **2.3** Backfill missing allowed exercise identities once. Validate every converted row, enforce the new constraints, keep `example_pairs` and retire the flat `sample`, `sample_translation` and `word_forms` columns.
+- [x] **2.4 Verify** — In [PGlite](../tests/helpers/postgres.mjs), seed a pre-migration database with edited notes, ambiguous punctuation, incomplete imports, Finnish history and reviews. Run the conversion between the SQL steps. Compare IDs, preserved text and progress with the original fixture. Also check a fresh database.
+
+#### Migration commands
+
+Run `node --test tests/studyCardMigration.test.mjs` for the isolated fixtures. They apply migrations through 0017 and exercise [the 0018 runner](../migrations/0018_study_card_content/migrate.mjs) separately. Keep the SQL files together with the runner. Running the SQL files alone would skip data conversion.
+
+For the step 8 rehearsal, set `STUDY_MIGRATION_DATABASE_URL` to a disposable Neon copy at 0017 in the shell. The runner ignores the application's `DATABASE_URL`. Use the same commands during step 9 only after pausing writes and backing up the target.
+
+1. Run `node migrations/0018_study_card_content/migrate.mjs --preview`. Inspect the counts and IDs. Review uncertain kinds and ambiguous examples. Resolve invalid rows and repeat the preview.
+2. Run `node migrations/0018_study_card_content/migrate.mjs --apply`. The runner checks the source again, converts in one transaction and reports the number of added exercise identities. Invalid rows block the entire change. A SQL failure rolls it back.
+3. Check the counts and original progress as described in steps 8–9. After a successful commit, rollback requires the backup and matching application version. Measure peak memory as well as time on the copy because the runner indexes the original history in memory.
+
+When switching the application in steps 3–4, include 0018 in the default fresh test fixture and keep the migration tests starting at 0017. Match the converted history contract in the translation schema. It uses `content_kind`, a separate part of speech in `type`, ordered verb forms and `{ sample, translation, colloquial? }` examples.
 
 ### 3. Storage and exercises
 
@@ -186,6 +198,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 2.1–2.4 | Added the read-only preview and transactional conversion. The mixed fixture added 17 identities and kept the suspended exercise, review and FSRS state. The original formatter and converter recovered both *impetus* examples and selected the first. | All 634 tests passed, including 7 migration tests covering rollback, invalid rows and a fresh database. Type checking, translation checks and lint on changed files passed. Rehearsal on a copy and backup restore remain in step 8. |
 | 2026-12-13 | 2.2 (conversion rules) | Implemented conversion of saved notes, history and staged content. Matched both Finnish save formats. Preserved edits and flagged ambiguous text for review. | 4 synthetic [conversion tests](../tests/studyCardMigration.test.mjs) passed. SQL, preview and database checks remain open. |
 | 2026-12-13 | 1.3–1.4 | Added kind limits to the registry and checked availability against the selected pair and forms. Introduction order and FSRS are unchanged. | 17 focused tests, all 627 project tests, type checking and lint on changed files passed. Project lint reports existing React errors in `TranslationSelector.tsx` and `WordInput.tsx`. |
 | 2026-12-13 | 1.2 | Added `defaultStudyExampleIndex` for creation and `editExamples` to update pairs and selection together. A saved **No example** survives edits. | 11 draft tests, type checking and focused lint passed. Storage and editor integration follow in steps 3 and 4. |
