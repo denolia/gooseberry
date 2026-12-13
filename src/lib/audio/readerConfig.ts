@@ -39,21 +39,6 @@ export type ReaderSpeed = (typeof READER_SPEEDS)[number]["id"];
 export const DEFAULT_READER_VOICE: ReaderVoice = "marin";
 export const DEFAULT_READER_SPEED: ReaderSpeed = "normal";
 
-const legacyVoices = new Set<ReaderVoice>([
-  "alloy",
-  "echo",
-  "fable",
-  "onyx",
-  "nova",
-  "shimmer",
-]);
-
-export function getReaderVoices(useLegacyVoices: boolean) {
-  return useLegacyVoices
-    ? READER_VOICES.filter((voice) => legacyVoices.has(voice.id))
-    : [...READER_VOICES];
-}
-
 export function isReaderVoice(value: unknown): value is ReaderVoice {
   return READER_VOICES.some((voice) => voice.id === value);
 }

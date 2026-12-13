@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import * as languages from "../src/components/ui/Languages.ts";
 import * as readerConfig from "../src/lib/audio/readerConfig.ts";
-import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 const bodies = loadSource(
   new URL("../src/lib/http/readJson.ts", import.meta.url),
 );
@@ -20,15 +19,12 @@ const validInput = {
 function loadRoute({
   session = { user: { id: "user-1", tier: "premium" } },
   premium = true,
-  model = "gpt-4o-mini-tts",
   generate,
 } = {}) {
   const calls = { speech: [], access: [] };
-  const { speechUsesLegacyVoices } = getOpenAIConfig({ OPENAI_TTS_MODEL: model });
-  const voices = readerConfig.getReaderVoices(speechUsesLegacyVoices);
   const config = {
-    voices,
-    defaultVoice: voices.find((voice) => voice.id === "marin")?.id ?? "alloy",
+    voices: readerConfig.READER_VOICES,
+    defaultVoice: readerConfig.DEFAULT_READER_VOICE,
   };
   const code = ts.transpileModule(
     readFileSync(
@@ -224,23 +220,20 @@ test("reader validates JSON and caps actual request bytes even with a false cont
   assert.equal(calls.speech.length, 0);
 });
 
-test("voice discovery and synthesis both use the configured model's supported voices", async () => {
-  const { route, calls } = loadRoute({ model: "tts-1-hd", premium: false });
+test("free users can discover voices and premium users can synthesize them", async () => {
+  const { route, calls } = loadRoute({ premium: false });
   const response = await route.GET();
   assert.equal(response.status, 200);
-  assert.deepEqual(
-    (await response.json()).voices.map((voice) => voice.id),
-    ["alloy", "echo", "fable", "nova", "onyx", "shimmer"],
-  );
+  const { voices } = await response.json();
+  assert.ok(voices.some((voice) => voice.id === "cedar"));
   assert.equal(
     calls.access.length,
     0,
     "free users may inspect available voices",
   );
-  const premium = loadRoute({ model: "tts-1-hd" });
-  assert.equal((await premium.route.POST(request())).status, 400);
+  const premium = loadRoute();
   assert.equal(
-    (await premium.route.POST(request({ ...validInput, voice: "alloy" })))
+    (await premium.route.POST(request({ ...validInput, voice: "cedar" })))
       .status,
     200,
   );

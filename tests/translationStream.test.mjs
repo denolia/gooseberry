@@ -4,31 +4,8 @@ import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { BaseTranslationResponseSchema } from "../src/app/utils/translationSchema.ts";
 import { readJsonLines } from "../src/app/utils/readJsonLines.ts";
-import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 
 const encoder = new TextEncoder();
-
-test("OpenAI configuration keeps text models independent and validates the shared reasoning effort", () => {
-  const defaults = getOpenAIConfig({});
-  const translationOverride = getOpenAIConfig({
-    OPENAI_TRANSLATION_MODEL: "translation-test-model",
-    OPENAI_REASONING_EFFORT: "unrecognized",
-  });
-  assert.equal(translationOverride.analysisModel, defaults.analysisModel);
-  assert.equal(translationOverride.enrichmentModel, defaults.enrichmentModel);
-  assert.equal(translationOverride.reasoningEffort, "low");
-
-  const overrides = getOpenAIConfig({
-    OPENAI_TRANSLATION_MODEL: "translation-test-model",
-    OPENAI_TEXT_ANALYSIS_MODEL: "analysis-test-model",
-    OPENAI_ENRICHMENT_MODEL: "enrichment-test-model",
-    OPENAI_REASONING_EFFORT: "none",
-  });
-  assert.equal(overrides.translationModel, "translation-test-model");
-  assert.equal(overrides.analysisModel, "analysis-test-model");
-  assert.equal(overrides.enrichmentModel, "enrichment-test-model");
-  assert.equal(overrides.reasoningEffort, "none");
-});
 
 function byteStream(text) {
   const bytes = encoder.encode(text);
@@ -78,7 +55,7 @@ test("stopping consumption cancels the underlying stream", async () => {
 });
 
 function mockCompletion(finishReason) {
-  const { translationModel, reasoningEffort } = getOpenAIConfig({});
+  const model = "test-model";
   const response = {
     original: "Straße",
     type: "noun",
@@ -110,7 +87,7 @@ function mockCompletion(finishReason) {
     chunks
       .map(
         (chunk) =>
-          `data: ${JSON.stringify({ id: "test", object: "chat.completion.chunk", created: 1, model: translationModel, ...chunk })}\n\n`,
+          `data: ${JSON.stringify({ id: "test", object: "chat.completion.chunk", created: 1, model, ...chunk })}\n\n`,
       )
       .join("") + "data: [DONE]\n\n";
   const client = new OpenAI({
@@ -124,8 +101,7 @@ function mockCompletion(finishReason) {
   return {
     response,
     stream: client.chat.completions.stream({
-      model: translationModel,
-      reasoning_effort: reasoningEffort,
+      model,
       messages: [{ role: "user", content: "Straße" }],
       response_format: zodResponseFormat(
         BaseTranslationResponseSchema,

@@ -134,40 +134,15 @@ test("native playback uses the Slower ID and label for the 0.7 multiplier", () =
   );
 });
 
-test("reader supports legacy models without sending unsupported instructions or voices", async () => {
-  for (const model of ["tts-1", "tts-1-hd", "tts-1-1106"]) {
-    const { speech, calls } = loadSpeech({ model });
-    const config = speech.getReaderSpeechConfig();
-    assert.equal(config.voices.length, 6);
-    assert.equal(config.defaultVoice, "alloy");
-    await speech.generateReaderSpeechMp3("Hallo.", "German", {
-      voice: "nova",
-    });
-    assert.equal("instructions" in calls[0].input, false);
-    assert.equal(calls[0].input.speed, 1);
-    await assert.rejects(
-      speech.generateReaderSpeechMp3("Hallo.", "German", {
-        voice: "marin",
-      }),
-      /Invalid reader voice/,
-    );
-    assert.equal(calls.length, 1);
-  }
-});
-
 test("reader discovery honors a configured supported default and safely falls back", () => {
-  const modern = loadSpeech({ voice: "cedar" }).speech.getReaderSpeechConfig();
-  assert.equal(modern.voices.length, 13);
-  assert.equal(modern.defaultVoice, "cedar");
+  assert.equal(
+    loadSpeech({ voice: "cedar" }).speech.getReaderSpeechConfig().defaultVoice,
+    "cedar",
+  );
   assert.equal(
     loadSpeech({ voice: "unavailable" }).speech.getReaderSpeechConfig()
       .defaultVoice,
     "marin",
-  );
-  assert.equal(
-    loadSpeech({ model: "tts-1", voice: "nova" }).speech.getReaderSpeechConfig()
-      .defaultVoice,
-    "nova",
   );
 });
 

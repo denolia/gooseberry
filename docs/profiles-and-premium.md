@@ -117,10 +117,10 @@ chunk, including short ones. Generation always uses speed 1; playback speed is
 handled entirely by the browser.
 Texts up to the analyzer's 20,000-character limit
 are split into chunks of at most 1,000 characters. `/api/speech` remains the
-authenticated individual-pronunciation endpoint. The reader uses
-`OPENAI_TTS_MODEL` and offers only that model's supported built-in voices;
-`OPENAI_TTS_VOICE` is the default when supported. All available voices are shown
-together by name in a single selector.
+authenticated individual-pronunciation endpoint. The reader offers built-in
+voices in a single selector. The model configured by `OPENAI_TTS_MODEL` must
+support these voices and speech instructions. `OPENAI_TTS_VOICE` sets the
+default voice when it matches one of the reader's choices.
 
 ## Manual verification
 

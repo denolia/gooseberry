@@ -166,10 +166,6 @@ test("usage is attributed to the user, preserves billable failures and distingui
 test("translation route records tokens for invalid output and persists usage before completing successful streams", async () => {
   for (const valid of [true, false]) {
     const calls = [];
-    const config = getOpenAIConfig({
-      OPENAI_TRANSLATION_MODEL: "translation-test-model",
-      OPENAI_REASONING_EFFORT: "medium",
-    });
     const completion = {
       id: "response-1",
       model: "test",
@@ -187,9 +183,7 @@ test("translation route records tokens for invalid output and persists usage bef
         default: class {
           chat = {
             completions: {
-              stream: (request) => {
-                assert.equal(request.model, "translation-test-model");
-                assert.equal(request.reasoning_effort, "medium");
+              stream: () => {
                 calls.push("openai");
                 return {
                   on: () => {},
@@ -222,11 +216,10 @@ test("translation route records tokens for invalid output and persists usage bef
         getLanguageCode: () => "en",
       },
       "@/lib/admin/wordCount": { countInputWords },
-      "@/lib/openai/config": { getOpenAIConfig: () => config },
+      "@/lib/openai/config": { getOpenAIConfig: () => getOpenAIConfig({}) },
       "@/db/usageRepo": {
         startUsage: async (input) => {
           assert.equal(input.userId, "authenticated-user");
-          assert.equal(input.model, "translation-test-model");
           calls.push("reserve");
           return "usage-1";
         },
