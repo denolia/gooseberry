@@ -292,7 +292,20 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     };
   }
   const jsx = (type, props) =>
-    type === BottomPanelLayout ? type(props) : { type, props };
+    type === BottomPanelLayout || type === StudyAnswer
+      ? type(props)
+      : { type, props };
+  const display = {
+    "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+    "./exercises": exercises,
+    "./ReviewSession.module.css": {
+      default: new Proxy({}, { get: (_target, key) => key }),
+    },
+  };
+  const { StudyAnswer } = transpile(
+    "../src/components/review/StudyAnswer.tsx",
+    display,
+  );
   const retries = { withAutomaticRetries: (operation) => operation() };
   const exposureHook = transpile(
     "../src/components/review/useStudyExposure.ts",
@@ -305,7 +318,8 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     "../src/components/review/ReviewSession.tsx",
     {
       react,
-      "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+      ...display,
+      "./StudyAnswer": { StudyAnswer },
       "lucide-react": {
         BookOpen: "svg",
         Leaf: "svg",
@@ -334,10 +348,6 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       },
       "./StudyActivityPanel": { StudyActivitySummary: () => null },
       "@/lib/review/templates": templates,
-      "./exercises": exercises,
-      "./ReviewSession.module.css": {
-        default: new Proxy({}, { get: (_target, key) => key }),
-      },
     },
   );
 
@@ -416,6 +426,8 @@ test("each exercise shows its own prompt and reveals the expected answer", async
           ? fixture.wordForms[0].value
           : fixture[template.answerField];
       assert.equal(text(tree).includes(expected), false);
+      if (["word_forms", "example"].includes(template.key))
+        assert.equal(text(tree).includes(fixture.translation), false);
       assert.equal(
         session.audioNodes(tree).length,
         template.promptField === "original" ? 1 : 0,
@@ -443,6 +455,37 @@ test("each exercise shows its own prompt and reveals the expected answer", async
       assert.equal(session.submissions.length, 0);
     });
   }
+});
+
+test("Finnish recall prompts with one translation and reveals both versions of the same sentence once", async (t) => {
+  const example = {
+    ...fixture,
+    templateKey: "example",
+    original: "mä oon",
+    translation: "я есть",
+    wordForms: [],
+    sample: "Minä olen kotona.",
+    colloquial: "Mä oon kotona.",
+    sampleTranslation: "Я дома.",
+  };
+  const session = setup(t, [example]);
+  const prompt = text(await session.ready());
+  assert.ok(prompt.includes(example.sampleTranslation));
+  for (const hidden of [
+    example.sample,
+    example.colloquial,
+    example.translation,
+  ])
+    assert.equal(prompt.includes(hidden), false);
+  session.key(" ");
+  const answer = text(session.render());
+  for (const value of [
+    example.sample,
+    example.colloquial,
+    example.sampleTranslation,
+  ])
+    assert.equal(answer.split(value).length, 2);
+  assert.match(answer, /Standard Minä olen kotona.*Colloquial Mä oon kotona/);
 });
 
 test("selected due-only sessions keep scope on refills and switch set, direction and audio with each card", async (t) => {

@@ -32,7 +32,8 @@ import {
   getStudyCardTemplate,
   type StudyCardTemplateKey,
 } from "@/lib/review/templates";
-import { exerciseFieldLanguage, typedAnswerDiff } from "./exercises";
+import { exerciseFieldLanguage } from "./exercises";
+import { StudyAnswer } from "./StudyAnswer";
 import styles from "./ReviewSession.module.css";
 import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
 import { useStudyActivity } from "./useStudyActivity";
@@ -948,13 +949,16 @@ export function ReviewSession({
     card.targetLang,
   );
   const sourceVisibleOnPrompt = template.promptField === "original";
-  const hasSourceAudio = card.original.trim().length > 0;
-  const isExample = card.templateKey === "example";
-  const forms = card.wordForms.map((form) => form.value).join(" · ");
-  const typedComparison =
-    template.requiresTyping && revealed
-      ? typedAnswerDiff(typedAnswer, card.original, answerLanguage)
-      : null;
+  const audio = card.original.trim() ? (
+    <SourceAudioButton
+      key={card.original}
+      className={styles.listenControl}
+      ref={audioButtonRef}
+      text={card.original}
+      sourceLanguage={card.sourceLang}
+      shortcut="P"
+    />
+  ) : null;
 
   const actions = !revealed ? (
     <button
@@ -1063,29 +1067,12 @@ export function ReviewSession({
           <div className={styles.promptSide}>
             <div
               className={`${styles.wordRow} ${
-                sourceVisibleOnPrompt && hasSourceAudio
-                  ? styles.wordRowWithAudio
-                  : ""
+                sourceVisibleOnPrompt && audio ? styles.wordRowWithAudio : ""
               }`}
             >
               <h2 lang={promptLanguage}>{card[template.promptField]}</h2>
-              {sourceVisibleOnPrompt && hasSourceAudio && (
-                <SourceAudioButton
-                  key={card.id}
-                  className={styles.listenControl}
-                  ref={audioButtonRef}
-                  text={card.original}
-                  sourceLanguage={card.sourceLang}
-                  shortcut="P"
-                />
-              )}
+              {sourceVisibleOnPrompt && audio}
             </div>
-            {(card.templateKey === "word_forms" || isExample) &&
-              card.translation && (
-                <p className={styles.supporting} lang={card.targetLang}>
-                  {card.translation}
-                </p>
-              )}
             {template.requiresTyping && !revealed && (
               <div className={styles.typedAnswer}>
                 <label htmlFor="study-typed-answer">
@@ -1129,99 +1116,13 @@ export function ReviewSession({
 
           {revealed && (
             <div className={styles.answerWrap}>
-              <div className={styles.answerSide}>
-                {typedComparison && (
-                  <div
-                    className={styles.answerComparison}
-                    role="status"
-                    aria-label={
-                      typedComparison.matches
-                        ? t("reviewSession.yourAnswerMatches")
-                        : t("reviewSession.yourAnswerDiffers")
-                    }
-                  >
-                    <p className={styles.sideLabel}>
-                      {t("reviewSession.yourAnswer")}
-                    </p>
-                    <p
-                      className={`${styles.enteredAnswer} ${
-                        typedComparison.matches ? styles.matchedAnswer : ""
-                      }`}
-                      lang={answerLanguage}
-                    >
-                      {typedComparison.entered.length
-                        ? typedComparison.entered.map((part, index) =>
-                            part.changed ? (
-                              <del className={styles.incorrectText} key={index}>
-                                {part.value}
-                              </del>
-                            ) : (
-                              <span key={index}>{part.value}</span>
-                            ),
-                          )
-                        : t("reviewSession.noAnswerEntered")}
-                    </p>
-                  </div>
-                )}
-                {isExample && card.original && (
-                  <p className={styles.answerContext} lang={card.sourceLang}>
-                    {card.original}
-                  </p>
-                )}
-                <div
-                  className={`${styles.wordRow} ${
-                    !sourceVisibleOnPrompt && hasSourceAudio
-                      ? styles.wordRowWithAudio
-                      : ""
-                  }`}
-                >
-                  <h2 lang={answerLanguage}>
-                    {typedComparison
-                      ? typedComparison.expected.map((part, index) =>
-                          part.changed ? (
-                            <ins className={styles.correctText} key={index}>
-                              {part.value}
-                            </ins>
-                          ) : (
-                            <span key={index}>{part.value}</span>
-                          ),
-                        )
-                      : template.answerField === "wordForms"
-                        ? forms
-                        : card[template.answerField]}
-                  </h2>
-                  {!sourceVisibleOnPrompt && hasSourceAudio && (
-                    <SourceAudioButton
-                      key={card.id}
-                      className={styles.listenControl}
-                      ref={audioButtonRef}
-                      text={card.original}
-                      sourceLanguage={card.sourceLang}
-                      shortcut="P"
-                    />
-                  )}
-                </div>
-                {isExample && card.colloquial && (
-                  <p lang={card.sourceLang}>{card.colloquial}</p>
-                )}
-                {forms && template.answerField !== "wordForms" && (
-                  <p className={styles.supporting} lang={card.sourceLang}>
-                    {forms}
-                  </p>
-                )}
-                {card.sample && !isExample && (
-                  <div className={styles.example}>
-                    <p lang={card.sourceLang}>{card.sample}</p>
-                    {card.colloquial && (
-                      <p lang={card.sourceLang}>{card.colloquial}</p>
-                    )}
-                    {card.sampleTranslation && (
-                      <p lang={card.targetLang}>{card.sampleTranslation}</p>
-                    )}
-                  </div>
-                )}
-              </div>
-
+              <StudyAnswer
+                card={card}
+                template={template}
+                typedAnswer={typedAnswer}
+                answerLanguage={answerLanguage}
+                audio={sourceVisibleOnPrompt ? null : audio}
+              />
               {error && (
                 <p className={styles.inlineError} role="alert">
                   {t(error.key, error.values)}

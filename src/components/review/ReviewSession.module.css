@@ -186,7 +186,7 @@
 .answerSide h2,
 .enteredAnswer {
   max-width: 65ch;
-  margin-top: 0.5rem;
+  text-wrap: balance;
   font-size: clamp(1.5rem, 1.25rem + 0.75vw, 1.75rem);
   font-weight: 600;
   line-height: 1.35;
@@ -199,7 +199,6 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
-  margin-top: 0.5rem;
 }
 
 .wordRowWithAudio {
@@ -235,7 +234,10 @@
 }
 
 .answerContext {
-  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
   color: var(--text-secondary);
   font-size: 1rem;
 }
@@ -274,7 +276,6 @@
 
 .answerComparison {
   width: min(100%, 65ch);
-  margin-bottom: 1rem;
 }
 
 .enteredAnswer {
@@ -311,43 +312,55 @@
   animation: reveal 180ms ease-out;
 }
 
-.answerSide h2 {
-  color: var(--accent);
+.answerSide {
+  gap: 1.375rem;
+  padding-top: 0.375rem;
 }
 
-.supporting {
-  margin-top: 0.5rem;
+.answerSide h2 {
+  color: color-mix(in srgb, var(--accent) 78%, var(--foreground));
+}
+
+.forms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  font-weight: 500;
+}
+
+.forms > span {
+  min-width: 0;
+}
+
+.contentLabel {
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  margin-inline-end: 0.25rem;
+}
+
+.example,
+.variants {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .example {
-  width: min(100%, 65ch);
-  margin-top: 0.75rem;
+  width: min(100%, 60ch);
   color: var(--foreground);
-  font-size: 1rem;
+  font-size: 1.125rem;
+  font-weight: 500;
   line-height: 1.5;
-  text-align: left;
+  text-align: start;
+  text-wrap: pretty;
 }
 
 .example p + p {
-  margin-top: 0.35rem;
-  color: var(--foreground);
-}
-
-.comments {
-  width: min(100%, 65ch);
-  margin-top: 0.75rem;
-  color: var(--foreground);
+  color: color-mix(in srgb, var(--text-secondary) 70%, var(--foreground));
   font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  text-align: left;
-}
-
-.answerSide > .wordRow + :is(.supporting, .example, .comments) {
-  margin-top: 1.5rem;
+  font-weight: 400;
 }
 
 .revealButton {

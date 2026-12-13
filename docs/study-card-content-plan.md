@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Step 4 complete · Step 5 in progress**
+**Last updated 14 December 2026 · Step 4 complete · Step 5 in progress**
 
 ## Resume here
 
-**Next task** — [5.2](#5-study-display). Extract the study answer, move supporting text below reveal and add the disclosure in 5.3. Release migration 0018 and the structured app together.
+**Next task** — [5.3](#5-study-display). Add the low, collapsed details section and verify keyboard behavior and all three note kinds. Release migration 0018 and the structured app together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -89,7 +89,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 ### 5. Study display
 
 - [x] **5.1** Include the selected example, applicable forms and permitted details on study cards returned by queue, activation and Undo. Omit unselected examples and editor-only fields. In the [queue response](../src/lib/review/routes.ts) keep `cards`, timing, scope and filter metadata. Remove the duplicate `card` copy of `cards[0]`. Activation and Undo still return a single `card`.
-- [ ] **5.2** Extract the answer display from [ReviewSession](../src/components/review/ReviewSession.tsx). Match the [reference cards](#reference-cards). Keep audio, typed-answer feedback and the fixed rating bar. Leave scheduling and exposure in the session.
+- [x] **5.2** Extract the answer display from [ReviewSession](../src/components/review/ReviewSession.tsx). Match the [reference cards](#reference-cards). Keep audio, typed-answer feedback and the fixed rating bar. Leave scheduling and exposure in the session.
 - [ ] **5.3** Add native `<details>` with **More details** in `<summary>`. Render only after reveal when relevant data exists. Start closed on every exercise. Use the existing response so opening it is immediate. Follow the [layout notes](#layout-notes).
 - [ ] **5.4 Verify** — Update the [queue test](../tests/reviewRoute.test.mjs). Check each kind with short and long text. Confirm the disclosure makes no request, resets on advance and never exposes grammar or examples excluded by the study rules.
 
@@ -199,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-14 | 5.2 | Moved answer presentation into StudyAnswer. Forms and examples now have distinct spacing and labels. The headword translation stays hidden until reveal on forms and example recall. | All 42 session checks passed, including both Finnish versions, one translation, audio, typing and Undo. Type checking and focused lint passed. |
 | 2026-12-13 | 5.1 | Queue, activation and Undo share a study projection with labeled forms, one example and allowed details. Removed the duplicate first card in the queue response. | 116 review, exposure, route, session and Undo tests passed. Type checking and focused lint passed. |
 | 2026-12-13 | 4.4 | Checked one Finnish phrase through Translate, the Reader response stream and bulk history. Reopened the edited note and verified the selection. For both words and phrases, pausing and switching recall kept the same exercise, review history and schedule. | 98 focused tests and changed-file lint passed. Interactive checks remain in 8.2. |
 | 2026-12-13 | 4.3b | Extracted the saved-card form for the library and study. Translate, Reader and the library share revision-aware saves and explicit conflict recovery. A failed reload keeps the draft. | 13 focused tests passed, including a failed reload, retry and subsequent edit. Type checking, translations and focused lint passed. |
