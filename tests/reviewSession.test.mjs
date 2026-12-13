@@ -54,11 +54,10 @@ const fixture = {
   targetLang: "ru",
   original: "monikko",
   translation: "множественное число",
-  wordForms: "monikon; monikkoa",
+  wordForms: [{ value: "monikon; monikkoa" }],
   sample: "Sana on monikossa.",
   sampleTranslation: "Слово во множественном числе.",
-  comments: "A grammar term",
-  tags: "",
+  details: {},
   state: { state: FsrsCardState.Learning },
   ratings: [1, 2, 3, 4].map((rating) => ({
     rating,
@@ -412,7 +411,11 @@ test("each exercise shows its own prompt and reveals the expected answer", async
       assert.deepEqual(nodes(tree, (node) => node.type === "h2").map(text), [
         fixture[template.promptField],
       ]);
-      assert.equal(text(tree).includes(fixture[template.answerField]), false);
+      const expected =
+        template.key === "word_forms"
+          ? fixture.wordForms[0].value
+          : fixture[template.answerField];
+      assert.equal(text(tree).includes(expected), false);
       assert.equal(
         session.audioNodes(tree).length,
         template.promptField === "original" ? 1 : 0,
@@ -430,7 +433,7 @@ test("each exercise shows its own prompt and reveals the expected answer", async
       assert.ok(
         nodes(tree, (node) => node.type === "h2")
           .map(text)
-          .includes(fixture[template.answerField]),
+          .includes(expected),
       );
       assert.equal(session.audioNodes(tree).length, 1);
       session.key("p");
@@ -1129,12 +1132,12 @@ test("rollover can renew a visible prompt even while its first confirmation is p
 });
 
 test("study controls stay outside long card content and advancing returns to the next word", async (t) => {
-  const comments = Array.from(
+  const sample = Array.from(
     { length: 60 },
-    (_, index) => `Usage note ${index + 1}`,
+    (_, index) => `Example line ${index + 1}`,
   ).join("\n");
   const session = setup(t, [
-    { ...fixture, comments },
+    { ...fixture, sample },
     { ...fixture, id: "next", original: "next word" },
   ]);
   let tree = await session.ready();
@@ -1156,10 +1159,8 @@ test("study controls stay outside long card content and advancing returns to the
   assert.equal(panel(tree).length, 1);
   assert.match(text(panel(tree)), /No/);
   assert.match(text(panel(tree)), /Yes/);
-  assert.equal(text(panel(tree)).includes(comments), false);
-  assert(
-    text(nodes(tree, (node) => node.type === "article")).includes(comments),
-  );
+  assert.equal(text(panel(tree)).includes(sample), false);
+  assert(text(nodes(tree, (node) => node.type === "article")).includes(sample));
   assert.equal(
     session.scrolls.length,
     0,

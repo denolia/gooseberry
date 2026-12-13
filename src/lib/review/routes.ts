@@ -105,8 +105,6 @@ export async function getStudyQueue(request: Request, wordSetId?: string) {
       scope,
       filter,
       cards: responseCards,
-      // Keep the original field during the client rollout.
-      card: responseCards[0] ?? null,
       ...timing,
       studyDay: serializeStudyDay(studyDay, now),
     });

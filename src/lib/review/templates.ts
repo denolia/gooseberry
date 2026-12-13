@@ -29,7 +29,7 @@ export type StudyCardTemplate = {
   key: StudyCardTemplateKey;
   allowedKinds: readonly ContentKind[];
   labelKey: MessageKey;
-  promptField: StudyCardContentField;
+  promptField: "original" | "translation" | "sampleTranslation";
   answerField: StudyCardContentField;
   requiredFields: readonly StudyCardContentField[];
   requiresTyping: boolean;

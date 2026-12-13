@@ -114,9 +114,10 @@ test("review GET returns a due card with rating previews", async () => {
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(body.card.original, "Hallo");
+  assert.equal("card" in body, false);
+  assert.equal(body.cards[0].original, "Hallo");
   assert.equal(body.cards.length, 1);
-  assert.deepEqual(body.card.ratings, [{ rating: 3, intervalMs: 600_000 }]);
+  assert.deepEqual(body.cards[0].ratings, [{ rating: 3, intervalMs: 600_000 }]);
   assert.equal(calls.get[0].userId, "user-1");
   assert.deepEqual(calls.get[0].scope, {
     kind: "sets",

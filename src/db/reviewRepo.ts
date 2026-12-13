@@ -1,4 +1,4 @@
-import { studyFields } from "@/lib/vocabulary/studyFields";
+import { studyContent, type StudyContent } from "@/lib/vocabulary/studyFields";
 import type { VocabularyNote } from "@/lib/vocabulary/note";
 import { MessageError } from "@/i18n/errors";
 import { getDb } from "@/db/drizzle";
@@ -73,7 +73,7 @@ export class ReviewWriteConflictError extends MessageError {}
 export class ReviewUndoneError extends ReviewWriteConflictError {}
 export class ReviewWordSeenTodayError extends ReviewCardNotDueError {}
 
-export type DueReviewCard = {
+export type DueReviewCard = StudyContent & {
   id: string;
   wordSetItemId: string;
   wordSetId: string;
@@ -83,23 +83,13 @@ export type DueReviewCard = {
   templateKey: string;
   original: string;
   translation: string;
-  wordForms: string;
-  sample: string;
-  sampleTranslation: string;
-  comments: string;
-  tags: string;
   state: FsrsStateProjection;
   revision: number | null;
 };
 
 type ReviewCardRow = Omit<
   DueReviewCard,
-  | "state"
-  | "revision"
-  | "sample"
-  | "wordForms"
-  | "sampleTranslation"
-  | "comments"
+  "state" | "revision" | keyof StudyContent
 > &
   Pick<
     VocabularyNote,
@@ -893,7 +883,6 @@ function baseCardQuery(
       wordDetails: wordSetItem.wordDetails,
       examplePairs: wordSetItem.examplePairs,
       studyExampleIndex: wordSetItem.studyExampleIndex,
-      tags: wordSetItem.tags,
       introducedAt: studyCard.createdAt,
       baseline: studyCardImportBaseline.baselineState,
       introductionAllowed: checkIntroduction
@@ -1064,9 +1053,7 @@ function toDueReviewCard(row: ReviewCardRow): DueReviewCard {
     templateKey: row.templateKey,
     original: row.original,
     translation: row.translation,
-    ...studyFields(row),
-    comments: "",
-    tags: row.tags,
+    ...studyContent(row),
     state: row.projection
       ? projectionFromRow(row.projection)
       : row.baseline

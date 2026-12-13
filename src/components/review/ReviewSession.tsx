@@ -1,4 +1,5 @@
 "use client";
+import type { StudyContent } from "@/lib/vocabulary/studyFields";
 import type { UiMessage } from "@/i18n/messages";
 import { messageFromError, errorFromResponse } from "@/i18n/errors";
 
@@ -46,7 +47,7 @@ type RatingPreview = {
   state: number;
 };
 
-type ReviewCard = {
+type ReviewCard = StudyContent & {
   presentationId?: string;
   resuming?: boolean;
   id: string;
@@ -58,11 +59,6 @@ type ReviewCard = {
   targetLang: string;
   original: string;
   translation: string;
-  wordForms: string;
-  sample: string;
-  sampleTranslation: string;
-  comments: string;
-  tags: string;
   state: { state: FsrsCardStateValue; dueAt?: string };
   ratings: RatingPreview[];
 };
@@ -954,9 +950,10 @@ export function ReviewSession({
   const sourceVisibleOnPrompt = template.promptField === "original";
   const hasSourceAudio = card.original.trim().length > 0;
   const isExample = card.templateKey === "example";
+  const forms = card.wordForms.map((form) => form.value).join(" · ");
   const typedComparison =
     template.requiresTyping && revealed
-      ? typedAnswerDiff(typedAnswer, card[template.answerField], answerLanguage)
+      ? typedAnswerDiff(typedAnswer, card.original, answerLanguage)
       : null;
 
   const actions = !revealed ? (
@@ -1189,7 +1186,9 @@ export function ReviewSession({
                             <span key={index}>{part.value}</span>
                           ),
                         )
-                      : card[template.answerField]}
+                      : template.answerField === "wordForms"
+                        ? forms
+                        : card[template.answerField]}
                   </h2>
                   {!sourceVisibleOnPrompt && hasSourceAudio && (
                     <SourceAudioButton
@@ -1202,21 +1201,24 @@ export function ReviewSession({
                     />
                   )}
                 </div>
-                {card.wordForms && template.answerField !== "wordForms" && (
+                {isExample && card.colloquial && (
+                  <p lang={card.sourceLang}>{card.colloquial}</p>
+                )}
+                {forms && template.answerField !== "wordForms" && (
                   <p className={styles.supporting} lang={card.sourceLang}>
-                    {card.wordForms}
+                    {forms}
                   </p>
                 )}
                 {card.sample && !isExample && (
                   <div className={styles.example}>
                     <p lang={card.sourceLang}>{card.sample}</p>
+                    {card.colloquial && (
+                      <p lang={card.sourceLang}>{card.colloquial}</p>
+                    )}
                     {card.sampleTranslation && (
                       <p lang={card.targetLang}>{card.sampleTranslation}</p>
                     )}
                   </div>
-                )}
-                {card.comments && (
-                  <p className={styles.comments}>{card.comments}</p>
                 )}
               </div>
 

@@ -762,6 +762,68 @@ test("resuming an ungraded prompt after rollover tracks the new day's visibility
   await grade(set, resumed, { reviewedAt: new Date("2026-11-10T02:03:00Z") });
 });
 
+test("queue and activation return only the chosen wording and details allowed for the note", async () => {
+  for (const contentKind of ["word", "phrase", "sentence"]) {
+    const set = await makeSet();
+    const words = load("@/db/wordSetRepo");
+    const { noteContent } = load("@/lib/vocabulary/note");
+    const original = noteContent(await words.getWordSetItem(set.itemId));
+    const example = {
+      sample: "Minä olen kotona.",
+      colloquial: "Mä oon kotona.",
+      translation: "Я дома.",
+    };
+    const note = {
+      ...original,
+      tags: "private",
+      comments: "private",
+      examplePairs: [{ sample: "private", translation: "private" }, example],
+      studyExampleIndex: 1,
+      wordDetails: {
+        ...original.wordDetails,
+        alternativeTranslations: ["дома"],
+        grammaticalAnalysis: "private",
+        usage: "usage guide",
+        stylisticKind: "neutral",
+      },
+    };
+    await words.updateWordSetItem({ id: set.id, userId }, set.itemId, 0, {
+      ...note,
+      contentKind,
+    });
+    const [queued] = await queue(set);
+    const { card } = await activate(set, queued.templateKey);
+    for (const result of [queued, card]) {
+      assert.doesNotMatch(
+        JSON.stringify(result),
+        /private|studyExampleIndex|examplePairs|comments|tags/,
+      );
+      assert.equal(
+        result.sample,
+        contentKind === "sentence" ? "" : example.sample,
+      );
+      assert.equal(
+        result.colloquial,
+        contentKind === "sentence" ? undefined : example.colloquial,
+      );
+      assert.equal(
+        result.sampleTranslation,
+        contentKind === "sentence" ? "" : example.translation,
+      );
+      assert.deepEqual(
+        result.wordForms,
+        contentKind === "word" ? original.wordDetails.forms : [],
+      );
+      assert.deepEqual(result.details.alternativeTranslations, ["дома"]);
+      assert.equal(result.details.stylisticKind, "neutral");
+      assert.equal(
+        result.details.usage,
+        contentKind === "word" ? "usage guide" : undefined,
+      );
+    }
+  }
+});
+
 test("a sentence retaining five schedules only serves and counts the two directions", async () => {
   const set = await makeSet();
   await seedState(set, "type_answer", 2, new Date("2025-01-01"));
@@ -779,7 +841,7 @@ test("a sentence retaining five schedules only serves and counts the two directi
   const [card] = await queue(set);
   assert.equal(card.templateKey, "production");
   assert.equal(card.sample, "");
-  assert.equal(card.wordForms, "");
+  assert.deepEqual(card.wordForms, []);
   await assert.rejects(activate(set, "example"), repo.ReviewCardNotFoundError);
   const rows = await client.query("SELECT study_card_id FROM fsrs_card_state");
   assert.deepEqual(
