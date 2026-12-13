@@ -314,8 +314,8 @@ function setup(
       "@/components/anki/TranslationCard": {
         TranslationCard: "TranslationCard",
       },
-      "@/app/utils/ankiMapper": {
-        mapTranslationToWordSetItem() {
+      "@/app/utils/cardDraft": {
+        noteFromTranslation() {
           throw new Error("Unexpected card preparation");
         },
       },

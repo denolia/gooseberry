@@ -32,8 +32,8 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { TranslationCard } from "@/components/anki/TranslationCard";
-import { CardDraft } from "@/app/utils/cardDraft";
-import { mapTranslationToWordSetItem } from "@/app/utils/ankiMapper";
+import type { VocabularyNote } from "@/lib/vocabulary/note";
+import { noteFromTranslation } from "@/app/utils/cardDraft";
 import { readJsonLines } from "@/app/utils/readJsonLines";
 import {
   AnalysisCandidate,
@@ -124,10 +124,12 @@ function responseForCandidate(
   candidate: AnalysisCandidate,
 ): TranslationResponse {
   return {
+    content_kind: candidate.expression.trim().includes(" ") ? "phrase" : "word",
     original: candidate.expression,
     translation: candidate.translation,
     type: "other",
     details: {
+      literal_translation: null,
       article: null,
       plural: null,
       genitive: null,
@@ -700,7 +702,7 @@ export function TextAnalyzer() {
 
   async function prepareCandidateCard(
     candidate: AnalysisCandidate,
-  ): Promise<CardDraft> {
+  ): Promise<VocabularyNote> {
     const response = await fetch("/api/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -724,18 +726,7 @@ export function TextAnalyzer() {
       }
       if (event.type === "result") {
         const translated = TranslationResponseSchema.parse(event.response);
-        const fields = mapTranslationToWordSetItem(translated, "", sourceCode);
-        return {
-          original: fields.original,
-          translation: fields.translation,
-          wordForms: fields.wordForms,
-          comments: fields.comments,
-          tags: fields.tags,
-          examples: (translated.example_usage ?? []).map((example) => ({
-            sample: example.sample,
-            translation: example.sample_translation,
-          })),
-        };
+        return noteFromTranslation(translated);
       }
     }
     throw new MessageError("errors.translationWasInterruptedPleaseTryAgain");

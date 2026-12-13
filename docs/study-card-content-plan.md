@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Step 3 in progress**
+**Last updated 13 December 2026 · Step 3 complete · Step 4 in progress**
 
 ## Resume here
 
-**Next task** — [3.5](#3-storage-and-exercises). Finish the cross-path checks and the client changes needed by the structured API.
+**Next task** — [4.3b](#4-capture-and-editing). Finish conflict recovery, prompt stale clients to refresh and share the library save flow with study. Then verify all capture paths in 4.4. Only isolated, in-memory databases have been migrated. The structured app and migration 0018 must be released together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -12,8 +12,8 @@
 | --- | --- | --- | --- |
 | [1. Note model](#1-note-model) | Done | — | One validated format covers all three kinds and example choices. |
 | [2. Migration](#2-migration) | Done locally | 1 | Existing content converts safely in an isolated database. |
-| [3. Storage and exercises](#3-storage-and-exercises) | In progress | 1–2 | Saves, imports, queues and counts enforce the same rules. |
-| [4. Capture and editing](#4-capture-and-editing) | Planned | 3 | Translate, Reader and the library save the same content. |
+| [3. Storage and exercises](#3-storage-and-exercises) | Done | 1–2 | Saves, imports, queues and counts enforce the same rules. |
+| [4. Capture and editing](#4-capture-and-editing) | In progress | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
 | [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
@@ -76,13 +76,14 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 - [x] **3.2** Find direct-save duplicates within the owned set in PostgreSQL. Compare editable text, kind and JSONB values including colloquial wording. Ignore the selection index when matching and return the existing choice. Keep the history ID check for bulk adds. Start appends at `COALESCE(MAX(position), -1) + 1` so neither path loads the whole set.
 - [x] **3.3** Use the shared format for [import mapping](../src/lib/anki/import/mapping.ts), [import commit](../src/db/ankiImportRepo.ts) and [enrichment](../src/db/enrichmentRepo.ts). Retain unmatched text. Fill only the requested missing fields after review. Keep unrelated partial examples separate and respect **No example**.
 - [x] **3.4** Create allowed exercises atomically on insert or kind change, reusing existing IDs. Apply the same rules to [SQL eligibility](../src/db/studyCardRepo.ts), [statistics](../src/db/reviewStatsRepo.ts), [queues and grading](../src/db/reviewRepo.ts). Remove `ensureStudyCards` from reads after the backfill. Keep FSRS projection repair.
-- [ ] **3.5 Verify** — A new sentence has two identities. A migrated sentence with five retains all history and only two are counted and served. Repeated reads create none. Verify kind changes, duplicate saves, changed colloquial text and stale revisions in isolated database tests.
+- [x] **3.5 Verify** — A new sentence has two identities. A migrated sentence with five retains all history and only two are counted and served. Repeated reads create none. Verify kind changes, duplicate saves, changed colloquial text and stale revisions in isolated database tests.
 
 ### 4. Capture and editing
 
 - [x] **4.1** Update the [translation schema](../src/app/utils/translationSchema.ts) and [prompt](../src/app/api/translate/getTranslationPrompt.ts) to request an explicit kind and generate the final example fields directly. For Finnish use `sample` for standard wording and `colloquial` for spoken wording. Request phrase examples only when useful.
-- [ ] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
-- [ ] **4.3** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Enable Save for selection-only edits. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
+- [x] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
+- [x] **4.3a** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Enable Save for selection-only edits.
+- [ ] **4.3b** Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
 - [ ] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
 
 ### 5. Study display
@@ -198,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 3.5, 4.2 and part of 4.3 | Translate, Reader and bulk saves now use one note mapper. Editors retain the opening revision, support kind correction, colloquial text and selection-only changes, and hide selection on sentences. Both export paths now read the structured fields. | All 633 tests in the full run passed. Additional focused tests passed for selection-only edits and recall resumption. Type checking, 1,079 translations and changed-file lint passed. Interactive verification and the APKG sentence marker remain open. |
 | 2026-12-13 | 3.4 | Queues, activation, grading and statistics use the same kind and availability rules. An unavailable typing exercise can no longer hide a due sentence direction. Reads only repair FSRS projections. | 47 exposure tests and 11 query tests passed. Disabling recall blocked grading and switching examples restored the same exercise ID and schedule. |
 | 2026-12-13 | 3.3 | Anki stages structured notes and creates their exercises atomically. Enrichment keeps unrelated partial examples separate and leaves the study selection unchanged. | 52 import and CSV tests and 19 enrichment tests passed. |
 | 2026-12-13 | 3.1–3.2, 4.1 | Moved duplicate checks, positions and exercise creation into the note write transaction. Added ownership, normalized language and revision checks. Brought the translation schema forward so bulk saves can read migrated history. | Repository, API, migration and translation tests passed. Verified direct and bulk saves, wrong-owner requests, mismatched languages, stale writes and retained selections. |

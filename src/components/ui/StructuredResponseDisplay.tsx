@@ -116,23 +116,27 @@ export function StructuredResponseDisplay({
       )}
 
       {/* Example Usage Section */}
-      {example_usage && (
+      {!!example_usage?.length && (
         <div className={styles.paragraph}>
           <h4>{t("wordSetManager.examples")}</h4>
           <div>
             {example_usage.map((example, index) => (
               <div key={index}>
-                {isFinnishSource && example.language_variant === "standard" && (
+                {example.colloquial && (
                   <strong>{t("structuredResponseDisplay.standard")} </strong>
                 )}
-                {isFinnishSource &&
-                  example.language_variant === "colloquial" && (
+                <span className={styles.italic}>{example.sample}</span>
+                {example.colloquial && (
+                  <>
+                    <br />
                     <strong>
                       {t("structuredResponseDisplay.commonColloquial")}{" "}
                     </strong>
-                  )}
-                <span className={styles.italic}>{example.sample}</span> -{" "}
-                {example.sample_translation}
+                    <span className={styles.italic}>{example.colloquial}</span>
+                  </>
+                )}
+                {" — "}
+                {example.translation}
               </div>
             ))}
           </div>
@@ -146,7 +150,7 @@ export function StructuredResponseDisplay({
               <h4>{t("structuredResponseDisplay.verbPrepCase")}</h4>
               {details.verb_preposition_case.map((phrase, index) => (
                 <div key={index}>
-                  {phrase.sample} - {phrase.sample_translation}
+                  {phrase.sample} - {phrase.translation}
                 </div>
               ))}
             </div>
@@ -156,7 +160,7 @@ export function StructuredResponseDisplay({
             <h4>{t("structuredResponseDisplay.verbNoun")}</h4>
             {details.verb_noun.map((phrase, index) => (
               <div key={index}>
-                {phrase.sample} - {phrase.sample_translation}
+                {phrase.sample} - {phrase.translation}
               </div>
             ))}
           </div>
@@ -166,7 +170,7 @@ export function StructuredResponseDisplay({
             <h4>{t("structuredResponseDisplay.commonPhrases")}</h4>
             {details.common_phrases.map((phrase, index) => (
               <div key={index}>
-                {phrase.sample} - {phrase.sample_translation}
+                {phrase.sample} - {phrase.translation}
               </div>
             ))}
           </div>
@@ -176,7 +180,7 @@ export function StructuredResponseDisplay({
             <h4>{t("structuredResponseDisplay.idioms")}</h4>
             {details.idioms.map((idiom, index) => (
               <div key={index}>
-                {idiom.sample} - {idiom.sample_translation}
+                {idiom.sample} - {idiom.translation}
               </div>
             ))}
           </div>

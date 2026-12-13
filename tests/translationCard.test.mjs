@@ -1,19 +1,10 @@
-import { messageErrors, i18n, loadSource } from "./helpers/i18n.mjs";
+import { messageErrors, i18n } from "./helpers/i18n.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
-import { fieldsFromDraft } from "../src/app/utils/cardDraft.ts";
-import * as languages from "../src/components/ui/Languages.ts";
-import * as translationSchema from "../src/app/utils/translationSchema.ts";
-
-const ankiMapper = loadSource(
-  new URL("../src/app/utils/ankiMapper.ts", import.meta.url),
-  {
-    "@/components/ui/Languages": languages,
-    "@/app/utils/translationSchema": translationSchema,
-  },
-);
+import * as note from "../src/lib/vocabulary/note.ts";
+import { cardDraft } from "./helpers/cardDraft.mjs";
 
 const code = ts.transpileModule(
   readFileSync(
@@ -66,8 +57,9 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
       original: "Haus",
       translation: "дом",
       type: "noun",
+      content_kind: "word",
       details: {},
-      example_usage: [{ sample: "Ein Haus.", sample_translation: "Дом." }],
+      example_usage: [{ sample: "Ein Haus.", translation: "Дом." }],
     },
     sourceLang: "de",
     targetLang: "ru",
@@ -203,7 +195,10 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
           targetLang: "ru",
         },
       });
-    return Response.json({ itemId: "item-1" });
+    const body = JSON.parse(options.body);
+    return Response.json({
+      item: { ...(body.card ?? body), id: "item-1", contentRevision: 4 },
+    });
   });
   const exports = {};
   const picker = {};
@@ -245,8 +240,8 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
       },
       "next/link": { __esModule: true, default: "a" },
       "lucide-react": { Ellipsis: "ellipsis-icon" },
-      "@/app/utils/ankiMapper": ankiMapper,
-      "@/app/utils/cardDraft": { fieldsFromDraft },
+      "@/lib/vocabulary/note": note,
+      "@/app/utils/cardDraft": cardDraft,
       "./CardEditor": { CardEditor: "CardEditor" },
       "./useWordSets": { useWordSets: () => query },
       "./WordSetPicker": picker,
@@ -398,7 +393,7 @@ test("cards without the optional action preserve direct saving and saved-card ed
   assert.equal(card.requests[0].url, "/api/word-sets/set-1/items");
   assert.equal(card.requests[0].options.method, "POST");
   assert.equal(card.requests[0].body.card.original, "Haus");
-  assert.equal(card.requests[0].body.card.sample, "Ein Haus.");
+  assert.equal(card.requests[0].body.card.examplePairs[0].sample, "Ein Haus.");
   await card.click("Edit card in “German”");
   assert.equal(
     nodes(card.render(), (node) => node.type === "CardEditor").length,
@@ -409,13 +404,14 @@ test("cards without the optional action preserve direct saving and saved-card ed
 test("saving a card keeps literal readings and phrases separate from the study answer and example", async (t) => {
   const phrase = {
     sample: "das Eis brechen",
-    sample_translation: "разрядить обстановку",
+    translation: "разрядить обстановку",
   };
   const card = setup(t, {
     response: {
       original: phrase.sample,
       type: "verb",
-      translation: phrase.sample_translation,
+      content_kind: "phrase",
+      translation: phrase.translation,
       details: {
         literal_translation: "сломать лёд",
         verb_forms: ["brechen", "bricht", "brach", "hat gebrochen"],
@@ -426,7 +422,7 @@ test("saving a card keeps literal readings and phrases separate from the study a
       example_usage: [
         {
           sample: "Der Witz brach das Eis.",
-          sample_translation: "Шутка разрядила обстановку.",
+          translation: "Шутка разрядила обстановку.",
         },
       ],
     },
@@ -434,13 +430,20 @@ test("saving a card keeps literal readings and phrases separate from the study a
   await card.click("Save card to “German”");
   const saved = card.requests[0].body.card;
   assert.equal(saved.translation, "разрядить обстановку");
-  assert.equal(saved.sample, "Der Witz brach das Eis.");
-  assert.equal(saved.sampleTranslation, "Шутка разрядила обстановку.");
-  assert.equal(saved.wordForms, "brechen * bricht * brach * hat gebrochen");
+  assert.equal(saved.examplePairs[0].sample, "Der Witz brach das Eis.");
   assert.equal(
-    saved.comments,
-    "Literally “сломать лёд” | О начале разговора. | das Eis brechen — разрядить обстановку",
+    saved.examplePairs[0].translation,
+    "Шутка разрядила обстановку.",
   );
+  assert.equal(saved.studyExampleIndex, 0);
+  assert.deepEqual(
+    saved.wordDetails.forms.map((form) => form.value),
+    ["brechen", "bricht", "brach", "hat gebrochen"],
+  );
+  assert.equal(saved.comments, "");
+  assert.equal(saved.wordDetails.usage, "О начале разговора.");
+  assert.equal(saved.wordDetails.literalTranslation, "сломать лёд");
+  assert.deepEqual(saved.wordDetails.commonPhrases, [phrase]);
 });
 
 test("optional overflow action opens the translation exactly once without saving a card", async (t) => {
@@ -617,10 +620,12 @@ test("lazy prepared cards still save once and later editor changes PATCH the sam
   const draft = {
     original: "vorbereitet",
     translation: "готовый",
-    wordForms: "",
+    wordDetails: { forms: [] },
+    contentKind: "word",
+    studyExampleIndex: null,
     comments: "",
     tags: "verb",
-    examples: [],
+    examplePairs: [],
   };
   const card = setup(t, {
     onOpenTranslation() {},
@@ -642,6 +647,25 @@ test("lazy prepared cards still save once and later editor changes PATCH the sam
   await card.click("Save changes");
   assert.equal(prepared, 1);
   assert.equal(card.requests[1].options.method, "PATCH");
+  assert.equal(card.requests[1].body.contentRevision, 4);
   assert.equal(card.requests[1].body.itemId, "item-1");
   assert.equal(card.requests[1].body.translation, "обновлённый");
+});
+
+test("changing only the study selection sends the saved revision and keeps every example", async (t) => {
+  const card = setup(t);
+  await card.click("Save card to “German”");
+  await card.click("Edit card in “German”");
+  const editor = nodes(card.render(), (node) => node.type === "CardEditor")[0];
+  const saved = editor.props.value;
+  assert.equal(saved.studyExampleIndex, 0);
+  assert.equal(card.button("Save changes").props.disabled, true);
+  editor.props.onChange({ ...saved, studyExampleIndex: null });
+  card.render();
+  assert.equal(card.button("Save changes").props.disabled, false);
+  await card.click("Save changes");
+  const { body } = card.requests[1];
+  assert.equal(body.contentRevision, 4);
+  assert.equal(body.studyExampleIndex, null);
+  assert.deepEqual(body.examplePairs, saved.examplePairs);
 });

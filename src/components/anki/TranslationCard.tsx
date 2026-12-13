@@ -17,8 +17,8 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { EllipsisVertical } from "lucide-react";
 import { TranslationResponse } from "@/app/utils/translationSchema";
-import { mapTranslationToWordSetItem } from "@/app/utils/ankiMapper";
-import { CardDraft, fieldsFromDraft } from "@/app/utils/cardDraft";
+import { noteContent, type VocabularyNote } from "@/lib/vocabulary/note";
+import { noteForSave, noteFromTranslation } from "@/app/utils/cardDraft";
 import { CardEditor } from "./CardEditor";
 import { useWordSets, type WordSetOption as WordSet } from "./useWordSets";
 import { WordSetPicker } from "./WordSetPicker";
@@ -35,7 +35,7 @@ export function TranslationCard({
   response: TranslationResponse;
   sourceLang?: string;
   targetLang?: string;
-  prepareCard?: () => Promise<CardDraft>;
+  prepareCard?: () => Promise<VocabularyNote>;
   onOpenTranslation?: () => void;
   children: ReactNode;
 }) {
@@ -64,15 +64,14 @@ export function TranslationCard({
   const newSetNameRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<UiMessage | null>(null);
   const [saved, setSaved] = useState<
-    Record<string, { fingerprint: string; itemId: string }>
+    Record<
+      string,
+      { fingerprint: string; itemId: string; contentRevision: number }
+    >
   >({});
-  const [draft, setDraft] = useState<CardDraft>(() => ({
-    ...mapTranslationToWordSetItem(response, "", sourceLang),
-    examples: (response.example_usage ?? []).map((e) => ({
-      sample: e.sample,
-      translation: e.sample_translation,
-    })),
-  }));
+  const [draft, setDraft] = useState<VocabularyNote>(() =>
+    noteFromTranslation(response),
+  );
   const storageKey = `anki:last-set:${session?.user?.id}:${sourceLang}:${targetLang}`;
   const sets = useWordSets(session?.user?.id);
   const compatible = (sets.data ?? []).filter(
@@ -89,7 +88,7 @@ export function TranslationCard({
     compatible.find((s) => s.id === remembered)?.id ??
     compatible[0]?.id ??
     "";
-  const fingerprint = JSON.stringify(fieldsFromDraft(draft));
+  const fingerprint = JSON.stringify(draft);
   const isSaved = saved[setId]?.fingerprint === fingerprint;
 
   function closePicker({ restoreFocus = false } = {}) {
@@ -241,7 +240,6 @@ export function TranslationCard({
         preparedCard.current = true;
         setDraft(nextDraft);
       }
-      const nextFingerprint = JSON.stringify(fieldsFromDraft(nextDraft));
       let destination = setId;
       if (creating || !destination) {
         const res = await fetch("/api/word-sets", {
@@ -261,22 +259,30 @@ export function TranslationCard({
         setName("");
       }
       const existing = saved[destination];
+      const card = noteForSave(nextDraft);
       const res = await fetch(`/api/word-sets/${destination}/items`, {
         method: existing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           existing
-            ? { itemId: existing.itemId, ...fieldsFromDraft(nextDraft) }
-            : { card: fieldsFromDraft(nextDraft), sourceLang, targetLang },
+            ? {
+                itemId: existing.itemId,
+                contentRevision: existing.contentRevision,
+                ...card,
+              }
+            : { card, sourceLang, targetLang },
         ),
       });
       const data = await res.json();
       if (!res.ok) throw errorFromResponse(data, "errors.couldNotSaveCard");
+      const savedNote = noteContent(data.item);
+      setDraft(savedNote);
       setSaved((old) => ({
         ...old,
         [destination]: {
-          fingerprint: nextFingerprint,
-          itemId: existing?.itemId ?? data.itemId,
+          fingerprint: JSON.stringify(savedNote),
+          itemId: data.item.id,
+          contentRevision: data.item.contentRevision,
         },
       }));
       setEditing(false);

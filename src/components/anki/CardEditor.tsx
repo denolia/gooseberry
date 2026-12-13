@@ -2,7 +2,13 @@
 import { useI18n } from "@/i18n/client";
 
 import { useId, useState } from "react";
-import { CardDraft } from "@/app/utils/cardDraft";
+import {
+  ContentKindSchema,
+  editExamples,
+  isCompleteExample,
+  type VocabularyNote,
+  type WordDetails,
+} from "@/lib/vocabulary/note";
 import styles from "./CardEditor.module.css";
 
 export function CardEditor({
@@ -11,8 +17,8 @@ export function CardEditor({
   disabled = false,
   allowIncomplete = false,
 }: {
-  value: CardDraft;
-  onChange: (value: CardDraft) => void;
+  value: VocabularyNote;
+  onChange: (value: VocabularyNote) => void;
   disabled?: boolean;
   allowIncomplete?: boolean;
 }) {
@@ -20,8 +26,11 @@ export function CardEditor({
   const [editingExamples, setEditingExamples] = useState(false);
   const examplesId = useId();
 
+  const { forms } = value.wordDetails;
+  const setForms = (forms: WordDetails["forms"]) =>
+    onChange({ ...value, wordDetails: { ...value.wordDetails, forms } });
   function field(
-    key: "original" | "translation" | "wordForms" | "comments" | "tags",
+    key: "original" | "translation" | "comments" | "tags",
     label: string,
   ) {
     return (
@@ -41,13 +50,31 @@ export function CardEditor({
   return (
     <fieldset className={styles.editor} disabled={disabled}>
       <legend className={styles.legend}>{t("cardEditor.cardContent")}</legend>
+      <label className={styles.field}>
+        {t("cardEditor.kind")}
+        <select
+          value={value.contentKind}
+          onChange={(e) =>
+            onChange({
+              ...value,
+              contentKind: ContentKindSchema.parse(e.target.value),
+            })
+          }
+        >
+          {ContentKindSchema.options.map((kind) => (
+            <option key={kind} value={kind}>
+              {t(`cardEditor.${kind}`)}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className={styles.columns}>
         {field("original", t("cardEditor.wordFront"))}
         {field("translation", t("cardEditor.translationBack"))}
       </div>
       <div className={styles.exampleHeading}>
         <span>
-          {t("cardEditor.examples")} <small>{value.examples.length}</small>
+          {t("cardEditor.examples")} <small>{value.examplePairs.length}</small>
         </span>
         <button
           type="button"
@@ -64,59 +91,93 @@ export function CardEditor({
         </button>
       </div>
       <div className={styles.examples} id={examplesId}>
-        {value.examples.length === 0 && (
+        {value.examplePairs.length === 0 && (
           <p className={styles.hint}>{t("cardEditor.noExamplesOnThisCard")}</p>
         )}
-        {value.examples.map((example, index) => (
+        {value.contentKind !== "sentence" && value.examplePairs.length > 0 && (
+          <fieldset className={styles.selection}>
+            <legend>{t("cardEditor.useForStudy")}</legend>
+            <label>
+              <input
+                type="radio"
+                name={examplesId}
+                checked={value.studyExampleIndex === null}
+                onChange={() => onChange({ ...value, studyExampleIndex: null })}
+              />
+              {t("cardEditor.noExample")}
+            </label>
+            {value.examplePairs.map(
+              (example, index) =>
+                isCompleteExample(example) && (
+                  <label key={index}>
+                    <input
+                      type="radio"
+                      name={examplesId}
+                      checked={value.studyExampleIndex === index}
+                      onChange={() =>
+                        onChange({ ...value, studyExampleIndex: index })
+                      }
+                    />
+                    {t("cardEditor.example")} {index + 1}
+                  </label>
+                ),
+            )}
+          </fieldset>
+        )}
+        {value.examplePairs.map((example, index) => (
           <div className={styles.columns} key={index}>
             <div className={styles.field}>
               <div className={styles.exampleLabel}>
+                <label htmlFor={`${examplesId}-${index}`}>
+                  {t("cardEditor.example")} {index + 1}
+                </label>
                 {editingExamples && (
                   <button
-                    className={styles.removeButton}
                     type="button"
+                    className={styles.removeButton}
                     aria-label={t("cardEditor.removeExampleValue", {
                       value0: index + 1,
                     })}
                     onClick={() =>
-                      onChange({
-                        ...value,
-                        examples: value.examples.filter((_, i) => i !== index),
-                      })
+                      onChange(editExamples(value, { type: "remove", index }))
                     }
                   >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
-                    </svg>
+                    ×
                   </button>
                 )}
-                <label htmlFor={`${examplesId}-${index}`}>
-                  {t("cardEditor.example")} {index + 1}
-                </label>
               </div>
               <textarea
                 id={`${examplesId}-${index}`}
                 rows={2}
                 value={example.sample}
                 onChange={(e) =>
-                  onChange({
-                    ...value,
-                    examples: value.examples.map((item, i) =>
-                      i === index ? { ...item, sample: e.target.value } : item,
-                    ),
-                  })
+                  onChange(
+                    editExamples(value, {
+                      type: "update",
+                      index,
+                      changes: { sample: e.target.value },
+                    }),
+                  )
                 }
               />
+              {(editingExamples || example.colloquial) && (
+                <label className={styles.field}>
+                  {t("cardEditor.colloquialWording")}
+                  <textarea
+                    rows={2}
+                    value={example.colloquial ?? ""}
+                    onChange={(e) =>
+                      onChange(
+                        editExamples(value, {
+                          type: "update",
+                          index,
+                          changes: { colloquial: e.target.value },
+                        }),
+                      )
+                    }
+                  />
+                </label>
+              )}
             </div>
             <label className={styles.field}>
               <span className={styles.exampleLabel}>
@@ -126,28 +187,29 @@ export function CardEditor({
                 rows={2}
                 value={example.translation}
                 onChange={(e) =>
-                  onChange({
-                    ...value,
-                    examples: value.examples.map((item, i) =>
-                      i === index
-                        ? { ...item, translation: e.target.value }
-                        : item,
-                    ),
-                  })
+                  onChange(
+                    editExamples(value, {
+                      type: "update",
+                      index,
+                      changes: { translation: e.target.value },
+                    }),
+                  )
                 }
               />
             </label>
           </div>
         ))}
-        {editingExamples && (
+        {editingExamples && value.examplePairs.length < 20 && (
           <button
-            className={styles.addExample}
             type="button"
+            className={styles.addExample}
             onClick={() =>
-              onChange({
-                ...value,
-                examples: [...value.examples, { sample: "", translation: "" }],
-              })
+              onChange(
+                editExamples(value, {
+                  type: "add",
+                  example: { sample: "", translation: "" },
+                }),
+              )
             }
           >
             {t("cardEditor.addExample")}
@@ -157,7 +219,41 @@ export function CardEditor({
       <details className={styles.more}>
         <summary>{t("cardEditor.wordFormsNotesTags")}</summary>
         <div className={styles.extras}>
-          {field("wordForms", t("importDeck.wordForms"))}
+          {forms.map((form, index) => (
+            <div className={styles.formRow} key={index}>
+              <label className={styles.field}>
+                {form.label
+                  ? t(`cardEditor.${form.label}`)
+                  : t("importDeck.wordForms")}
+                <textarea
+                  rows={1}
+                  value={form.value}
+                  onChange={(e) =>
+                    setForms(
+                      forms.map((entry, i) =>
+                        i === index
+                          ? { ...entry, value: e.target.value }
+                          : entry,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setForms(forms.filter((_, i) => i !== index))}
+              >
+                {t("cardEditor.removeForm")}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className={styles.addExample}
+            onClick={() => setForms([...forms, { value: "" }])}
+          >
+            {t("cardEditor.addForm")}
+          </button>
           {field("comments", t("common.notes"))}
           {field("tags", t("cardEditor.tagsSeparatedBySpaces"))}
         </div>

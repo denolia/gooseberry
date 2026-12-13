@@ -6,7 +6,7 @@ import {
   errorFromResponse,
 } from "@/i18n/errors";
 import type { UiMessage, MessageKey } from "@/i18n/messages";
-import type { Example } from "@/lib/vocabulary/note";
+import { noteContent, type VocabularyNote } from "@/lib/vocabulary/note";
 
 import { useI18n } from "@/i18n/client";
 
@@ -14,16 +14,16 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { studyFields } from "@/lib/vocabulary/studyFields";
+import { noteForSave } from "@/app/utils/cardDraft";
 import { CardEditor } from "./CardEditor";
-import {
-  CardDraft,
-  draftFromFields,
-  studyFieldsFromDraft,
-} from "@/app/utils/cardDraft";
 import { TranslationSelector } from "./TranslationSelector";
 import { EnrichmentDialog } from "./EnrichmentDialog";
 import { MoveWordDialog } from "./MoveWordDialog";
-import { missingEnrichmentFields } from "@/lib/anki/enrichment";
+import {
+  enrichmentContent,
+  missingEnrichmentFields,
+} from "@/lib/anki/enrichment";
 import type { FsrsCardStateValue } from "@/lib/review/model";
 import styles from "./WordSetManager.module.css";
 
@@ -35,19 +35,11 @@ interface WordSet {
   itemCount?: number;
 }
 
-interface WordSetItem {
+interface WordSetItem extends VocabularyNote {
   id: string;
-  original: string;
-  translation: string;
-  wordForms: string;
-  sample: string;
-  sampleTranslation: string;
-  comments: string;
-  tags: string;
   position: number;
   sourceNoteKey: string | null;
   contentRevision: number;
-  examplePairs: Example[];
   fieldOrigins: Record<string, { origin?: string }>;
   review: {
     cardCount: number;
@@ -58,6 +50,26 @@ interface WordSetItem {
     lapses: number;
     lastReviewAt: string | null;
   };
+}
+
+function NotePreview({ item }: { item: WordSetItem }) {
+  const { t } = useI18n();
+  const { wordForms, sample } = studyFields(item);
+  return (
+    <>
+      {wordForms && (
+        <div className={styles.itemDetail}>
+          <em>{t("wordSetManager.forms")}</em> {wordForms}
+        </div>
+      )}
+      {sample && (
+        <div className={styles.itemDetail}>
+          <em>{t("wordSetManager.examples")}</em> {sample.substring(0, 100)}
+          {sample.length > 100 && "..."}
+        </div>
+      )}
+    </>
+  );
 }
 
 interface WordSetManagerProps {
@@ -103,10 +115,13 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiMessage | null>(null);
   const [showSelector, setShowSelector] = useState(false);
-  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<Pick<
+    WordSetItem,
+    "id" | "contentRevision"
+  > | null>(null);
   const [enrichingItem, setEnrichingItem] = useState<WordSetItem | null>(null);
   const [movingItem, setMovingItem] = useState<WordSetItem | null>(null);
-  const [editValues, setEditValues] = useState<CardDraft | null>(null);
+  const [editValues, setEditValues] = useState<VocabularyNote | null>(null);
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -287,8 +302,8 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
   };
 
   const startEditing = (item: WordSetItem) => {
-    setEditingItem(item.id);
-    setEditValues(draftFromFields(item));
+    setEditingItem({ id: item.id, contentRevision: item.contentRevision });
+    setEditValues(noteContent(item));
   };
 
   const cancelEditing = () => {
@@ -296,18 +311,17 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
     setEditValues(null);
   };
 
-  const saveEdit = async (itemId: string) => {
-    if (!editValues || saving) return;
+  const saveEdit = async () => {
+    if (!editingItem || !editValues || saving) return;
     setSaving(true);
     try {
       const response = await fetch(`/api/word-sets/${wordSetId}/items`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          itemId,
-          ...studyFieldsFromDraft(editValues),
-          contentRevision: items.find((item) => item.id === itemId)
-            ?.contentRevision,
+          itemId: editingItem.id,
+          ...noteForSave(editValues),
+          contentRevision: editingItem.contentRevision,
         }),
       });
 
@@ -759,7 +773,11 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
 
       {enrichingItem && (
         <EnrichmentDialog
-          item={enrichingItem}
+          item={{
+            id: enrichingItem.id,
+            contentRevision: enrichingItem.contentRevision,
+            ...enrichmentContent(enrichingItem),
+          }}
           wordSetId={wordSetId}
           onClose={() => setEnrichingItem(null)}
           onSaved={() => {
@@ -808,14 +826,14 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className={`${styles.item} ${editingItem === item.id ? styles.editing : ""}`}
+              className={`${styles.item} ${editingItem?.id === item.id ? styles.editing : ""}`}
             >
-              {editingItem === item.id && editValues ? (
+              {editingItem?.id === item.id && editValues ? (
                 <form
                   className={styles.editForm}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    saveEdit(item.id);
+                    saveEdit();
                   }}
                 >
                   <CardEditor
@@ -875,18 +893,7 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
                         {t("wordSetManager.includesAiGeneratedContent")}
                       </p>
                     )}
-                    {item.wordForms && (
-                      <div className={styles.itemDetail}>
-                        <em>{t("wordSetManager.forms")}</em> {item.wordForms}
-                      </div>
-                    )}
-                    {item.sample && (
-                      <div className={styles.itemDetail}>
-                        <em>{t("wordSetManager.examples")}</em>{" "}
-                        {item.sample.substring(0, 100)}
-                        {item.sample.length > 100 && "..."}
-                      </div>
-                    )}
+                    <NotePreview item={item} />
                     {item.tags && (
                       <div className={styles.tags}>
                         {item.tags.split(" ").map((tag, i) => (
@@ -945,7 +952,8 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
                         >
                           {t("moveWordDialog.moveToAnotherSet")}
                         </button>
-                        {missingEnrichmentFields(item).length > 0 && (
+                        {missingEnrichmentFields(enrichmentContent(item))
+                          .length > 0 && (
                           <button
                             type="button"
                             onClick={() => setEnrichingItem(item)}
