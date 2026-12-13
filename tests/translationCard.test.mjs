@@ -1,4 +1,4 @@
-import { messageErrors, i18n } from "./helpers/i18n.mjs";
+import { loadSource, messageErrors, i18n } from "./helpers/i18n.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -6,19 +6,29 @@ import ts from "@typescript/typescript6";
 import * as note from "../src/lib/vocabulary/note.ts";
 import { cardDraft } from "./helpers/cardDraft.mjs";
 
-const code = ts.transpileModule(
-  readFileSync(
-    new URL("../src/components/anki/TranslationCard.tsx", import.meta.url),
-    "utf8",
-  ),
+const noteClient = loadSource(
+  new URL("../src/components/anki/noteClient.ts", import.meta.url),
   {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
+    "@/app/utils/cardDraft": cardDraft,
   },
-).outputText;
+);
+const compile = (name) =>
+  ts.transpileModule(
+    readFileSync(
+      new URL(`../src/components/anki/${name}.tsx`, import.meta.url),
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+const code = compile("TranslationCard");
+const pickerCode = compile("WordSetPicker");
+const errorCode = compile("NoteSaveError");
 
 function nodes(tree, predicate) {
   if (Array.isArray(tree))
@@ -44,6 +54,7 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
   const frames = new Map();
   const memory = new Map();
   const requests = [];
+  const responses = [];
   const focused = [];
   const refElements = new WeakMap();
   let refs = new Set();
@@ -185,7 +196,12 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
     value: fakeWindow,
   });
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    requests.push({ url, options, body: JSON.parse(options.body) });
+    requests.push({
+      url,
+      options,
+      body: options.body && JSON.parse(options.body),
+    });
+    if (responses.length) return responses.shift();
     if (url === "/api/word-sets")
       return Response.json({
         wordSet: {
@@ -202,29 +218,23 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
   });
   const exports = {};
   const picker = {};
+  const saveError = {};
   const jsx = (type, props) =>
-    type === picker.WordSetPicker ? type(props) : { type, props };
-  const pickerCode = ts.transpileModule(
-    readFileSync(
-      new URL("../src/components/anki/WordSetPicker.tsx", import.meta.url),
-      "utf8",
-    ),
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-        jsx: ts.JsxEmit.ReactJSX,
-      },
-    },
-  ).outputText;
-  new Function("require", "exports", pickerCode)((name) => {
+    type === picker.WordSetPicker || type === saveError.NoteSaveError
+      ? type(props)
+      : { type, props };
+  function componentDependency(name) {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
+    if (name === "react") return react;
+    if (name === "./noteClient") return noteClient;
     if (name === "react/jsx-runtime")
       return { jsx, jsxs: jsx, Fragment: "fragment" };
-    if (name === "./WordSetPicker.module.css") return { default: {} };
-    throw new Error(`Unexpected picker import ${name}`);
-  }, picker);
+    if (name.endsWith(".module.css")) return { default: {} };
+    throw new Error(`Unexpected component import ${name}`);
+  }
+  new Function("require", "exports", pickerCode)(componentDependency, picker);
+  new Function("require", "exports", errorCode)(componentDependency, saveError);
   new Function("require", "exports", code)((name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
@@ -245,6 +255,8 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
       "./CardEditor": { CardEditor: "CardEditor" },
       "./useWordSets": { useWordSets: () => query },
       "./WordSetPicker": picker,
+      "./NoteSaveError": saveError,
+      "./noteClient": noteClient,
       "./TranslationCard.module.css": { default: {} },
     };
     assert(name in dependencies, `Unexpected import ${name}`);
@@ -335,6 +347,7 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
   });
   return {
     requests,
+    responses,
     memory,
     focused,
     document: fakeDocument,
@@ -668,4 +681,40 @@ test("changing only the study selection sends the saved revision and keeps every
   assert.equal(body.contentRevision, 4);
   assert.equal(body.studyExampleIndex, null);
   assert.deepEqual(body.examplePairs, saved.examplePairs);
+});
+
+test("a conflict preserves the draft until a successful explicit reload and subsequent edits use the new revision", async (t) => {
+  const card = setup(t);
+  await card.click("Save card to “German”");
+  await card.click("Edit card in “German”");
+  const editor = () =>
+    nodes(card.render(), (node) => node.type === "CardEditor")[0].props;
+  const draft = { ...editor().value, comments: "my unfinished change" };
+  editor().onChange(draft);
+  const latest = {
+    ...draft,
+    comments: "other edit",
+    studyExampleIndex: null,
+    id: "item-1",
+    contentRevision: 6,
+    allowIncomplete: false,
+  };
+  card.responses.push(
+    Response.json({ errorCode: "errors.cardEditConflict" }, { status: 409 }),
+    Response.json({}, { status: 503 }),
+    Response.json({ item: latest }),
+  );
+  await card.click("Save changes");
+  assert.deepEqual(editor().value, draft);
+  assert.equal(card.requests.length, 2);
+  await card.click("Discard edits and reload");
+  assert.deepEqual(editor().value, draft);
+  await card.click("Discard edits and reload");
+  assert.equal(card.requests[3].url, "/api/word-sets/set-1/items/item-1");
+  assert.deepEqual(editor().value, note.noteContent(latest));
+  assert.equal(card.button("Save changes").props.disabled, true);
+  editor().onChange({ ...editor().value, studyExampleIndex: 0 });
+  await card.click("Save changes");
+  assert.equal(card.requests[4].body.contentRevision, 6);
+  assert.equal(card.requests[4].body.comments, "other edit");
 });

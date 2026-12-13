@@ -598,13 +598,6 @@
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
-.editForm {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
 .input,
 .textarea {
   padding: var(--input-padding);
@@ -614,11 +607,6 @@
   font-family: inherit;
   background: var(--input-background, white);
   color: var(--foreground, black);
-}
-
-.editActions {
-  display: flex;
-  gap: 0.5rem;
 }
 
 .saveButton {
@@ -711,10 +699,6 @@
   .itemAside {
     width: 100%;
     justify-content: space-between;
-  }
-
-  .editActions {
-    flex-direction: column;
   }
 
   .audioOption {
@@ -843,8 +827,5 @@
     justify-items: start;
     gap: 0.35rem 0.75rem;
     text-align: left;
-  }
-  .editActions {
-    flex-direction: row;
   }
 }

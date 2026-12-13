@@ -57,6 +57,7 @@
     "readerControls": "Reader controls"
   },
   "cardEditor": {
+    "reloadSavedVersion": "Discard edits and reload",
     "kind": "Content type",
     "word": "Word",
     "phrase": "Phrase",

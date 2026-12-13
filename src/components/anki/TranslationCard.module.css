@@ -267,11 +267,6 @@
   color: var(--text-secondary);
   padding: 0.45rem 0 0.45rem 0.4rem;
 }
-.error {
-  font-size: 0.8rem;
-  margin: 0.5rem 0 0.75rem;
-  color: var(--danger);
-}
 .container :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

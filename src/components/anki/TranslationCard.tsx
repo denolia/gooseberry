@@ -18,7 +18,9 @@ import Link from "next/link";
 import { EllipsisVertical } from "lucide-react";
 import { TranslationResponse } from "@/app/utils/translationSchema";
 import { noteContent, type VocabularyNote } from "@/lib/vocabulary/note";
-import { noteForSave, noteFromTranslation } from "@/app/utils/cardDraft";
+import { noteFromTranslation } from "@/app/utils/cardDraft";
+import { saveNote, type SavedNote } from "./noteClient";
+import { NoteSaveError } from "./NoteSaveError";
 import { CardEditor } from "./CardEditor";
 import { useWordSets, type WordSetOption as WordSet } from "./useWordSets";
 import { WordSetPicker } from "./WordSetPicker";
@@ -64,10 +66,7 @@ export function TranslationCard({
   const newSetNameRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<UiMessage | null>(null);
   const [saved, setSaved] = useState<
-    Record<
-      string,
-      { fingerprint: string; itemId: string; contentRevision: number }
-    >
+    Record<string, { fingerprint: string; id: string; contentRevision: number }>
   >({});
   const [draft, setDraft] = useState<VocabularyNote>(() =>
     noteFromTranslation(response),
@@ -229,6 +228,20 @@ export function TranslationCard({
     });
   }, [compatible.length, creating, pickerOpen]);
 
+  function rememberSaved(destination: string, item: SavedNote) {
+    const savedNote = noteContent(item);
+    setDraft(savedNote);
+    setSaved((old) => ({
+      ...old,
+      [destination]: {
+        fingerprint: JSON.stringify(savedNote),
+        id: item.id,
+        contentRevision: item.contentRevision,
+      },
+    }));
+    setError(null);
+  }
+
   async function save() {
     if (busy) return;
     setBusy(true);
@@ -258,33 +271,12 @@ export function TranslationCard({
         setCreating(false);
         setName("");
       }
-      const existing = saved[destination];
-      const card = noteForSave(nextDraft);
-      const res = await fetch(`/api/word-sets/${destination}/items`, {
-        method: existing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          existing
-            ? {
-                itemId: existing.itemId,
-                contentRevision: existing.contentRevision,
-                ...card,
-              }
-            : { card, sourceLang, targetLang },
-        ),
-      });
-      const data = await res.json();
-      if (!res.ok) throw errorFromResponse(data, "errors.couldNotSaveCard");
-      const savedNote = noteContent(data.item);
-      setDraft(savedNote);
-      setSaved((old) => ({
-        ...old,
-        [destination]: {
-          fingerprint: JSON.stringify(savedNote),
-          itemId: data.item.id,
-          contentRevision: data.item.contentRevision,
-        },
-      }));
+      const item = await saveNote(
+        destination,
+        nextDraft,
+        saved[destination] ?? { sourceLang, targetLang },
+      );
+      rememberSaved(destination, item);
       setEditing(false);
       try {
         localStorage.setItem(storageKey, destination);
@@ -348,6 +340,16 @@ export function TranslationCard({
                 });
 
   if (!session?.user?.id) return <>{children}</>;
+  const saveError = error && (
+    <NoteSaveError
+      error={error}
+      setId={setId}
+      itemId={saved[setId]?.id}
+      busy={busy}
+      setBusy={setBusy}
+      onReload={(item) => rememberSaved(setId, item)}
+    />
+  );
   return (
     <section
       className={styles.container}
@@ -424,6 +426,7 @@ export function TranslationCard({
                 : t("translationCard.yourSets")}
             </Link>
           </div>
+          {saveError}
           {sourceLang && targetLang && (
             <CardEditor value={draft} onChange={setDraft} disabled={busy} />
           )}
@@ -646,11 +649,7 @@ export function TranslationCard({
           </div>
         )}
       </div>
-      {error && (
-        <p className={styles.error} role="alert">
-          {t(error.key, error.values)}
-        </p>
-      )}
+      {!editing && saveError}
       <span className={styles.srOnly} role="status">
         {isSaved
           ? t("translationCard.savedToValue", { value0: destinationName ?? "" })

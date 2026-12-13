@@ -57,6 +57,7 @@
     "readerControls": "Управление чтением"
   },
   "cardEditor": {
+    "reloadSavedVersion": "Отменить правки и загрузить сохранённую версию",
     "kind": "Тип записи",
     "word": "Слово",
     "phrase": "Фраза",

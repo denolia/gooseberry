@@ -6,7 +6,7 @@ import {
   errorFromResponse,
 } from "@/i18n/errors";
 import type { UiMessage, MessageKey } from "@/i18n/messages";
-import { noteContent, type VocabularyNote } from "@/lib/vocabulary/note";
+import type { VocabularyNote } from "@/lib/vocabulary/note";
 
 import { useI18n } from "@/i18n/client";
 
@@ -15,8 +15,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { studyFields } from "@/lib/vocabulary/studyFields";
-import { noteForSave } from "@/app/utils/cardDraft";
-import { CardEditor } from "./CardEditor";
+import { SavedCardEditor } from "./SavedCardEditor";
 import { TranslationSelector } from "./TranslationSelector";
 import { EnrichmentDialog } from "./EnrichmentDialog";
 import { MoveWordDialog } from "./MoveWordDialog";
@@ -115,13 +114,9 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiMessage | null>(null);
   const [showSelector, setShowSelector] = useState(false);
-  const [editingItem, setEditingItem] = useState<Pick<
-    WordSetItem,
-    "id" | "contentRevision"
-  > | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [enrichingItem, setEnrichingItem] = useState<WordSetItem | null>(null);
   const [movingItem, setMovingItem] = useState<WordSetItem | null>(null);
-  const [editValues, setEditValues] = useState<VocabularyNote | null>(null);
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -301,45 +296,6 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
     exportAbortController.current?.abort();
   };
 
-  const startEditing = (item: WordSetItem) => {
-    setEditingItem({ id: item.id, contentRevision: item.contentRevision });
-    setEditValues(noteContent(item));
-  };
-
-  const cancelEditing = () => {
-    setEditingItem(null);
-    setEditValues(null);
-  };
-
-  const saveEdit = async () => {
-    if (!editingItem || !editValues || saving) return;
-    setSaving(true);
-    try {
-      const response = await fetch(`/api/word-sets/${wordSetId}/items`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          itemId: editingItem.id,
-          ...noteForSave(editValues),
-          contentRevision: editingItem.contentRevision,
-        }),
-      });
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw errorFromResponse(body, "errors.failedToUpdateItem");
-      }
-
-      setEditingItem(null);
-      setEditValues(null);
-      loadItems();
-    } catch (err) {
-      setStatusMessage(messageFromError(err, "errors.failedToUpdateItem"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const deleteItem = async (itemId: string) => {
     if (!confirm(t("wordSetManager.removeConfirmation"))) return;
 
@@ -380,10 +336,12 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
     );
   }
 
-  const filteredItems = items.filter((item) =>
-    `${item.original} ${item.translation} ${item.tags}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
+  const filteredItems = items.filter(
+    (item) =>
+      item.id === editingId ||
+      `${item.original} ${item.translation} ${item.tags}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
   const itemCount = items.length;
   const hasPremium = session?.user?.tier === "premium";
@@ -826,46 +784,28 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className={`${styles.item} ${editingItem?.id === item.id ? styles.editing : ""}`}
+              className={`${styles.item} ${editingId === item.id ? styles.editing : ""}`}
             >
-              {editingItem?.id === item.id && editValues ? (
-                <form
-                  className={styles.editForm}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    saveEdit();
+              {editingId === item.id ? (
+                <SavedCardEditor
+                  setId={wordSetId}
+                  item={{
+                    ...item,
+                    allowIncomplete: item.sourceNoteKey !== null,
                   }}
-                >
-                  <CardEditor
-                    value={editValues}
-                    onChange={setEditValues}
-                    disabled={saving}
-                    allowIncomplete={!!item.sourceNoteKey}
-                  />
-                  <div className={styles.editActions}>
-                    <button
-                      disabled={
-                        saving ||
-                        (!item.sourceNoteKey &&
-                          (!editValues.original.trim() ||
-                            !editValues.translation.trim()))
-                      }
-                      className={styles.saveButton}
-                    >
-                      {saving
-                        ? t("premiumTierControl.saving")
-                        : t("translationCard.saveChanges")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={cancelEditing}
-                      className={styles.cancelButton}
-                    >
-                      {t("moveWordDialog.cancel")}
-                    </button>
-                  </div>
-                </form>
+                  onCancel={() => setEditingId(null)}
+                  onReload={(latest) =>
+                    setItems((items) =>
+                      items.map((row) =>
+                        row.id === latest.id ? { ...row, ...latest } : row,
+                      ),
+                    )
+                  }
+                  onSaved={() => {
+                    setEditingId(null);
+                    void loadItems();
+                  }}
+                />
               ) : (
                 <>
                   <div className={styles.itemContent}>
@@ -936,7 +876,8 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
                       <div className={styles.moreMenuContent}>
                         <button
                           type="button"
-                          onClick={() => startEditing(item)}
+                          disabled={editingId !== null}
+                          onClick={() => setEditingId(item.id)}
                         >
                           {t("wordSetManager.editCard")}
                         </button>

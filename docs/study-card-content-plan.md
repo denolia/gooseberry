@@ -4,7 +4,7 @@
 
 ## Resume here
 
-**Next task** — [4.3b](#4-capture-and-editing). Share the note editor and conflict recovery, then verify capture paths in 4.4. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
+**Next task** — [4.4](#4-capture-and-editing). Verify Finnish capture, selection changes and schedule preservation. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -83,7 +83,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 - [x] **4.1** Update the [translation schema](../src/app/utils/translationSchema.ts) and [prompt](../src/app/api/translate/getTranslationPrompt.ts) to request an explicit kind and generate the final example fields directly. For Finnish use `sample` for standard wording and `colloquial` for spoken wording. Request phrase examples only when useful.
 - [x] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
 - [x] **4.3a** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Enable Save for selection-only edits.
-- [ ] **4.3b** Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
+- [x] **4.3b** Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
 - [ ] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
 
 ### 5. Study display
@@ -199,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 4.3b | Extracted the saved-card form for the library and study. Translate, Reader and the library share revision-aware saves and explicit conflict recovery. A failed reload keeps the draft. | 13 focused tests passed, including a failed reload, retry and subsequent edit. Type checking, translations and focused lint passed. |
 | 2026-12-13 | 4.3b (API) | Added an owner-checked single-note reload with the current revision, a distinct conflict message and a refresh prompt for outdated saves. | Note API test, typecheck and translations passed. |
 | 2026-12-13 | 3.5, 4.2 and part of 4.3 | Translate, Reader and bulk saves now use one note mapper. Editors retain the opening revision, support kind correction, colloquial text and selection-only changes, and hide selection on sentences. Both export paths now read the structured fields. | All 633 tests in the full run passed. Additional focused tests passed for selection-only edits and recall resumption. Type checking, 1,079 translations and changed-file lint passed. Interactive verification and the APKG sentence marker remain open. |
 | 2026-12-13 | 3.4 | Queues, activation, grading and statistics use the same kind and availability rules. An unavailable typing exercise can no longer hide a due sentence direction. Reads only repair FSRS projections. | 47 exposure tests and 11 query tests passed. Disabling recall blocked grading and switching examples restored the same exercise ID and schedule. |

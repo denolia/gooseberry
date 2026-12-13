@@ -1,0 +1,49 @@
+.form,
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.error {
+  align-items: flex-start;
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin-block: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actions button,
+.error button {
+  border: none;
+  padding: 0.6rem 0.75rem;
+  background: var(--button-secondary-bg);
+  color: var(--foreground);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.actions button:hover,
+.error button:hover {
+  background: var(--button-secondary-hover);
+}
+
+.actions .save {
+  background: var(--accent);
+  color: white;
+}
+
+.actions .save:hover {
+  background: var(--accent-strong);
+}
+.actions button:disabled,
+.error button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
