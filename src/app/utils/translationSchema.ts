@@ -93,12 +93,33 @@ export const FinnishTranslationResponseSchema =
     }),
     example_usage: z
       .array(
-        BaseExampleUsageSchema.extend({
-          language_variant: LanguageVariantSchema.nullable(),
+        z.object({
+          standard: z.string(),
+          colloquial: z.string(),
+          sample_translation: TargetLanguageTextSchema,
         }),
       )
       .nullable(),
   });
+
+// Keep the two registers together during generation, then use the same
+// labeled examples as the reader, saved cards and existing history.
+export function parseFinnishTranslation(value: unknown): TranslationResponse {
+  const { example_usage, ...response } =
+    FinnishTranslationResponseSchema.parse(value);
+  const variants = ["standard", "colloquial"] as const;
+  return {
+    ...response,
+    example_usage:
+      example_usage?.flatMap((example) =>
+        variants.map((variant) => ({
+          sample: example[variant],
+          language_variant: variant,
+          sample_translation: example.sample_translation,
+        })),
+      ) ?? null,
+  };
+}
 
 // History can contain the fixed set of verb forms used before prompt v4.
 const LegacyVerbFormsSchema = z.object({
