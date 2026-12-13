@@ -130,7 +130,7 @@ Keep this separate from local implementation and rehearsal. The release uses a s
 | `word_details` | Required JSONB object with structured meanings, usage, register, grammar, related expressions and a forms list. A free-text form is one unlabeled entry. Use empty lists when there is no content. |
 | `comments` | Free text from the learner, imports or explicitly accepted enrichment. Keep generated translation guidance in word details. |
 | `example_pairs` | Reuse the existing ordered JSONB array. Extend its element type with optional `colloquial`. Use an empty array when there are no examples. |
-| `study_example_index` | Zero-based position of the selected complete example. Store `null` for **No example** on words and phrases and always for sentences. This field controls both display and example recall. |
+| `study_example_index` | Zero-based position of the selected complete example. Store `null` for **No example**. Default new sentences to `null` and ignore any retained selection when studying sentences. PostgreSQL checks only the index bounds. The application validates pair completeness and determines exercise availability. |
 
 Use one simple format for every example.
 
@@ -198,6 +198,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 2.3 revision | Simplified the selection constraint to bounds only. Keeping a complete selection on a sentence is harmless because its exercise rules ignore it. | Migration, draft and template tests cover the separate responsibilities. |
 | 2026-12-13 | 2.1–2.4 | Added the read-only preview and transactional conversion. The mixed fixture added 17 identities and kept the suspended exercise, review and FSRS state. The original formatter and converter recovered both *impetus* examples and selected the first. | All 634 tests passed, including 7 migration tests covering rollback, invalid rows and a fresh database. Type checking, translation checks and lint on changed files passed. Rehearsal on a copy and backup restore remain in step 8. |
 | 2026-12-13 | 2.2 (conversion rules) | Implemented conversion of saved notes, history and staged content. Matched both Finnish save formats. Preserved edits and flagged ambiguous text for review. | 4 synthetic [conversion tests](../tests/studyCardMigration.test.mjs) passed. SQL, preview and database checks remain open. |
 | 2026-12-13 | 1.3–1.4 | Added kind limits to the registry and checked availability against the selected pair and forms. Introduction order and FSRS are unchanged. | 17 focused tests, all 627 project tests, type checking and lint on changed files passed. Project lint reports existing React errors in `TranslationSelector.tsx` and `WordInput.tsx`. |

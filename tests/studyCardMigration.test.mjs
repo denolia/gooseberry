@@ -250,12 +250,11 @@ test("fresh database retires flat columns and rejects invalid stored selections"
       SELECT id, 'guid', 'olla', 'be', 0, 'word', '{"forms":[]}',
         '[{"sample":"On.","translation":"It is."},{"sample":" ","translation":"Unpaired"}]', 0 FROM word_set;
   `);
-  for (const change of [
-    "content_kind='sentence'",
-    "study_example_index=-1",
-    "study_example_index=1",
-    "study_example_index=2",
-  ]) {
+  // The app decides which kinds use examples and whether text is complete.
+  await client.query(
+    "UPDATE word_set_item SET content_kind='sentence', study_example_index=1",
+  );
+  for (const change of ["study_example_index=-1", "study_example_index=2"]) {
     await assert.rejects(client.query(`UPDATE word_set_item SET ${change}`), {
       constraint: "word_set_item_study_example_index_check",
     });

@@ -49,7 +49,7 @@ test("note kind limits exercises even when the note retains forms and examples",
     const saved = VocabularyNoteSchema.parse({
       ...structuredNote,
       contentKind,
-      studyExampleIndex: contentKind === "sentence" ? null : 1,
+      studyExampleIndex: 1,
     });
     assert.deepEqual(getAllowedStudyCardTemplateKeys(contentKind), expected);
     assert.deepEqual(getApplicableNoteTemplateKeys(saved), expected);

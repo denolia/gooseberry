@@ -56,7 +56,7 @@ test("existing incomplete imports keep their text while new notes need both side
   assert.equal(NewVocabularyNoteSchema.safeParse(incomplete).success, false);
 });
 
-test("only complete examples of words and phrases may be selected", () => {
+test("stored selections must refer to complete pairs regardless of note kind", () => {
   for (const studyExampleIndex of [undefined, -1, 0, 0.5, 2]) {
     const result = NewVocabularyNoteSchema.safeParse({
       ...vocabularyNote,
@@ -66,7 +66,7 @@ test("only complete examples of words and phrases may be selected", () => {
     assert.deepEqual(result.error.issues[0].path, ["studyExampleIndex"]);
   }
   const sentence = { ...vocabularyNote, contentKind: "sentence" };
-  assert.equal(VocabularyNoteSchema.safeParse(sentence).success, false);
+  assert.equal(VocabularyNoteSchema.parse(sentence).studyExampleIndex, 1);
   assert.equal(
     VocabularyNoteSchema.parse({ ...sentence, studyExampleIndex: null })
       .studyExampleIndex,

@@ -76,10 +76,9 @@ export const VocabularyNoteSchema = z
     studyExampleIndex: z.int().nonnegative().nullable(),
   })
   .refine(
-    ({ contentKind, examplePairs, studyExampleIndex: index }) =>
+    ({ examplePairs, studyExampleIndex: index }) =>
       index === null ||
-      (contentKind !== "sentence" &&
-        index < examplePairs.length &&
+      (index < examplePairs.length &&
         index >= 0 &&
         isCompleteExample(examplePairs[index])),
     { path: ["studyExampleIndex"], message: "Select a complete example." },
@@ -139,7 +138,7 @@ export function editExamples(
   }
   const examplePairs = rows.map((row) => row.example);
   let studyExampleIndex = null;
-  if (note.contentKind !== "sentence" && note.studyExampleIndex !== null) {
+  if (note.studyExampleIndex !== null) {
     const index = rows.findIndex(
       (row) => row.selected && isCompleteExample(row.example),
     );
