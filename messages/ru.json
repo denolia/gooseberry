@@ -587,6 +587,7 @@
     "listenToAiPronunciation": "Прослушать озвучивание ИИ"
   },
   "structuredResponseDisplay": {
+    "literalTranslation": "Буквально «{value}»",
     "plural": "Множественное число:",
     "genitive": "Родительный падеж:",
     "standard": "Литературная форма:",

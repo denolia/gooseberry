@@ -1,4 +1,7 @@
-import { TranslationResponse } from "@/app/utils/translationSchema";
+import {
+  formatVerbForms,
+  TranslationResponse,
+} from "@/app/utils/translationSchema";
 import { AnkiNote } from "@/app/utils/ankiSchema";
 import { LanguageCodes, SourceLanguages } from "@/components/ui/Languages";
 
@@ -49,13 +52,7 @@ export function mapTranslationToWordSetItem(
   let wordFormsField = "";
 
   if (type === "verb" && details.verb_forms) {
-    const { infinitive, third_person, preterite, perfect } = details.verb_forms;
-    const forms = [infinitive, third_person, preterite, perfect].filter(
-      (f) => f && f !== "-",
-    );
-    if (forms.length > 0) {
-      wordFormsField = forms.join(" * ");
-    }
+    wordFormsField = formatVerbForms(details.verb_forms);
   } else if (type === "noun") {
     const parts: string[] = [];
     if (details.article) parts.push(details.article);
@@ -83,15 +80,8 @@ export function mapTranslationToWordSetItem(
       .join(" * ");
   }
 
-  // Field 4 & 5: Sample and Sample translation
-  // Combine example_usage, common_phrases, idioms, verb_preposition_case, verb_noun
-  const allSamples: Array<{
-    sample: string;
-    sample_translation: string;
-    language_variant?: "standard" | "colloquial" | "register-neutral" | null;
-  }> = [];
-
-  if (example_usage) allSamples.push(...example_usage);
+  // Only complete examples belong in the study exercise.
+  const allSamples = example_usage ?? [];
 
   const sampleField = allSamples
     .map((sample) => {
@@ -110,6 +100,9 @@ export function mapTranslationToWordSetItem(
 
   // Field 6: Comments (combine relevant metadata)
   const commentParts: string[] = [];
+  if (details.literal_translation) {
+    commentParts.push(`Literally “${details.literal_translation}”`);
+  }
   if (
     details.alternative_translations &&
     details.alternative_translations.length > 0
@@ -132,6 +125,25 @@ export function mapTranslationToWordSetItem(
   }
   if (details.comments) {
     commentParts.push(details.comments);
+  }
+
+  const phrases = [
+    ...(details.common_phrases ?? []),
+    ...(details.idioms ?? []),
+    ...(details.verb_preposition_case ?? []),
+    ...(details.verb_noun ?? []),
+  ];
+  const seen = new Set(
+    allSamples.map(
+      ({ sample, sample_translation }) => `${sample} — ${sample_translation}`,
+    ),
+  );
+  for (const { sample, sample_translation } of phrases) {
+    const pair = `${sample} — ${sample_translation}`;
+    if (sample.trim() && sample_translation.trim() && !seen.has(pair)) {
+      commentParts.push(pair);
+      seen.add(pair);
+    }
   }
   const commentsField = commentParts.join(" | ");
 

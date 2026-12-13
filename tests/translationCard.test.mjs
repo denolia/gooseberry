@@ -1,9 +1,19 @@
-import { messageErrors, i18n } from "./helpers/i18n.mjs";
+import { messageErrors, i18n, loadSource } from "./helpers/i18n.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
 import { fieldsFromDraft } from "../src/app/utils/cardDraft.ts";
+import * as languages from "../src/components/ui/Languages.ts";
+import * as translationSchema from "../src/app/utils/translationSchema.ts";
+
+const ankiMapper = loadSource(
+  new URL("../src/app/utils/ankiMapper.ts", import.meta.url),
+  {
+    "@/components/ui/Languages": languages,
+    "@/app/utils/translationSchema": translationSchema,
+  },
+);
 
 const code = ts.transpileModule(
   readFileSync(
@@ -55,6 +65,8 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
     response: {
       original: "Haus",
       translation: "дом",
+      type: "noun",
+      details: {},
       example_usage: [{ sample: "Ein Haus.", sample_translation: "Дом." }],
     },
     sourceLang: "de",
@@ -233,15 +245,7 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
       },
       "next/link": { __esModule: true, default: "a" },
       "lucide-react": { Ellipsis: "ellipsis-icon" },
-      "@/app/utils/ankiMapper": {
-        mapTranslationToWordSetItem: (response) => ({
-          original: response.original,
-          translation: response.translation,
-          wordForms: "",
-          comments: "",
-          tags: "",
-        }),
-      },
+      "@/app/utils/ankiMapper": ankiMapper,
       "@/app/utils/cardDraft": { fieldsFromDraft },
       "./CardEditor": { CardEditor: "CardEditor" },
       "./useWordSets": { useWordSets: () => query },
@@ -399,6 +403,43 @@ test("cards without the optional action preserve direct saving and saved-card ed
   assert.equal(
     nodes(card.render(), (node) => node.type === "CardEditor").length,
     1,
+  );
+});
+
+test("saving a card keeps literal readings and phrases separate from the study answer and example", async (t) => {
+  const phrase = {
+    sample: "das Eis brechen",
+    sample_translation: "разрядить обстановку",
+  };
+  const card = setup(t, {
+    response: {
+      original: phrase.sample,
+      type: "verb",
+      translation: phrase.sample_translation,
+      details: {
+        literal_translation: "сломать лёд",
+        verb_forms: ["brechen", "bricht", "brach", "hat gebrochen"],
+        common_phrases: [phrase],
+        idioms: [phrase],
+        comments: "О начале разговора.",
+      },
+      example_usage: [
+        {
+          sample: "Der Witz brach das Eis.",
+          sample_translation: "Шутка разрядила обстановку.",
+        },
+      ],
+    },
+  });
+  await card.click("Save card to “German”");
+  const saved = card.requests[0].body.card;
+  assert.equal(saved.translation, "разрядить обстановку");
+  assert.equal(saved.sample, "Der Witz brach das Eis.");
+  assert.equal(saved.sampleTranslation, "Шутка разрядила обстановку.");
+  assert.equal(saved.wordForms, "brechen * bricht * brach * hat gebrochen");
+  assert.equal(
+    saved.comments,
+    "Literally “сломать лёд” | О начале разговора. | das Eis brechen — разрядить обстановку",
   );
 });
 

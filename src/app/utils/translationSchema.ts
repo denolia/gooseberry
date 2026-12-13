@@ -13,18 +13,12 @@ const LanguageVariantSchema = z.enum([
 ]);
 
 const BaseTranslationDetailsSchema = z.object({
+  literal_translation: TargetLanguageTextSchema.nullable(),
   article: z.string().nullable(),
 
   plural: z.string().nullable(),
   genitive: z.string().nullable(),
-  verb_forms: z
-    .object({
-      infinitive: z.string(),
-      third_person: z.string(),
-      preterite: z.string(),
-      perfect: z.string(),
-    })
-    .nullable(),
+  verb_forms: z.array(z.string()).nullable(),
   verb_preposition_case: z
     .array(
       z.object({
@@ -106,10 +100,21 @@ export const FinnishTranslationResponseSchema =
       .nullable(),
   });
 
-// The application-level schema accepts both base and Finnish responses. Finnish-only
-// fields stay optional so translations saved before their introduction remain valid.
+// History can contain the fixed set of verb forms used before prompt v4.
+const LegacyVerbFormsSchema = z.object({
+  infinitive: z.string(),
+  third_person: z.string(),
+  preterite: z.string(),
+  perfect: z.string(),
+});
+
 export const TranslationResponseSchema = BaseTranslationResponseSchema.extend({
   details: BaseTranslationDetailsSchema.extend({
+    literal_translation:
+      BaseTranslationDetailsSchema.shape.literal_translation.optional(),
+    verb_forms: BaseTranslationDetailsSchema.shape.verb_forms.or(
+      LegacyVerbFormsSchema,
+    ),
     language_variant: LanguageVariantSchema.nullable().optional(),
     standard_form: z.string().nullable().optional(),
     colloquial_form: z.string().nullable().optional(),
@@ -125,3 +130,13 @@ export const TranslationResponseSchema = BaseTranslationResponseSchema.extend({
 
 // TypeScript type
 export type TranslationResponse = z.infer<typeof TranslationResponseSchema>;
+
+export function formatVerbForms(
+  forms: TranslationResponse["details"]["verb_forms"],
+) {
+  if (!forms) return "";
+  const values = Array.isArray(forms)
+    ? forms
+    : [forms.infinitive, forms.third_person, forms.preterite, forms.perfect];
+  return values.filter((form) => form && form !== "-").join(" * ");
+}

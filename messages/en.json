@@ -587,6 +587,7 @@
     "listenToAiPronunciation": "Listen to AI pronunciation"
   },
   "structuredResponseDisplay": {
+    "literalTranslation": "Literally “{value}”",
     "plural": "Plural:",
     "genitive": "Genitive:",
     "standard": "Standard:",

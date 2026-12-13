@@ -2,7 +2,10 @@
 import { useI18n } from "@/i18n/client";
 
 import styles from "./StructuredResponseDisplay.module.css";
-import { TranslationResponse } from "@/app/utils/translationSchema";
+import {
+  formatVerbForms,
+  TranslationResponse,
+} from "@/app/utils/translationSchema";
 import { TranslationCard } from "@/components/anki/TranslationCard";
 import { useState } from "react";
 import { LanguageCodes, SourceLanguages } from "@/components/ui/Languages";
@@ -30,6 +33,7 @@ export function StructuredResponseDisplay({
   const toggleRawVisibility = () => setIsRawVisible(!isRawVisible);
 
   const { original, translation, details, example_usage } = response;
+  const verbForms = formatVerbForms(details.verb_forms);
   const isFinnishSource =
     sourceLang === SourceLanguages.Finnish ||
     sourceLang === LanguageCodes[SourceLanguages.Finnish];
@@ -61,6 +65,13 @@ export function StructuredResponseDisplay({
         {!!details.alternative_translations?.length && (
           <div>{details.alternative_translations.join(", ")}</div>
         )}
+        {hasValue(details.literal_translation) && (
+          <div>
+            {t("structuredResponseDisplay.literalTranslation", {
+              value: details.literal_translation,
+            })}
+          </div>
+        )}
       </TranslationCard>
 
       {/* Details Section */}
@@ -91,19 +102,7 @@ export function StructuredResponseDisplay({
             )}
           </div>
 
-          <div className={styles.paragraph}>
-            {details.verb_forms &&
-              (hasValue(details.verb_forms.infinitive) ||
-                hasValue(details.verb_forms.third_person) ||
-                hasValue(details.verb_forms.preterite) ||
-                hasValue(details.verb_forms.perfect)) && (
-                <div>
-                  {details.verb_forms.infinitive} *{" "}
-                  {details.verb_forms.third_person} *{" "}
-                  {details.verb_forms.preterite} * {details.verb_forms.perfect}
-                </div>
-              )}
-          </div>
+          {verbForms && <div className={styles.paragraph}>{verbForms}</div>}
 
           {hasValue(details.sentence_grammatical_analysis) && (
             <div className={styles.paragraph}>
