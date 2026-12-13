@@ -149,3 +149,71 @@ export function StudyAnswer({
     </div>
   );
 }
+
+export function StudyDetails({
+  details,
+  targetLang,
+}: {
+  details: StudyContent["details"];
+  targetLang: string;
+}) {
+  const { t, locale } = useI18n();
+  const {
+    alternativeTranslations,
+    literalTranslation,
+    usage,
+    usageFrequency,
+    stylisticKind,
+    languageVariant,
+  } = details;
+  const frequency = {
+    "✅": "reviewSession.common",
+    "⚠️": "reviewSession.lessCommon",
+    "❌": "reviewSession.rare",
+  } as const;
+  const rows = [
+    {
+      label: t("reviewSession.alternatives"),
+      value: alternativeTranslations?.join(", "),
+      lang: targetLang,
+    },
+    {
+      label: t("reviewSession.literalMeaning"),
+      value: literalTranslation,
+      lang: targetLang,
+    },
+    { label: t("common.usageNotes"), value: usage, lang: targetLang },
+    {
+      label: t("reviewSession.frequency"),
+      value: usageFrequency && t(frequency[usageFrequency]),
+    },
+    {
+      label: t("reviewSession.style"),
+      value: stylisticKind && t(`grammar.${stylisticKind}`),
+    },
+    {
+      label: t("reviewSession.register"),
+      value:
+        languageVariant &&
+        t(
+          languageVariant === "register-neutral"
+            ? "grammar.register_neutral"
+            : `grammar.${languageVariant}`,
+        ),
+    },
+  ].filter((row) => row.value?.trim());
+  if (!rows.length) return null;
+  return (
+    <details className={styles.details}>
+      <summary>{t("reviewSession.moreDetails")}</summary>
+      <dl>
+        {rows.map(({ label, value, lang }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd lang={lang ?? locale}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}

@@ -33,7 +33,7 @@ import {
   type StudyCardTemplateKey,
 } from "@/lib/review/templates";
 import { exerciseFieldLanguage } from "./exercises";
-import { StudyAnswer } from "./StudyAnswer";
+import { StudyAnswer, StudyDetails } from "./StudyAnswer";
 import styles from "./ReviewSession.module.css";
 import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
 import { useStudyActivity } from "./useStudyActivity";
@@ -769,7 +769,7 @@ export function ReviewSession({
       if (
         (event.key === "Enter" || event.key === " ") &&
         event.target instanceof Element &&
-        event.target.closest("button, a")
+        event.target.closest("button, a, summary")
       ) {
         return;
       }
@@ -1049,7 +1049,11 @@ export function ReviewSession({
           </Link>
         </header>
 
-        <article key={card.id} className={styles.card} aria-live="polite">
+        <article
+          key={card.presentationId ?? card.id}
+          className={styles.card}
+          aria-live="polite"
+        >
           <div className={styles.exerciseMeta}>
             <p
               className={`${styles.phaseLabel} ${
@@ -1128,6 +1132,10 @@ export function ReviewSession({
                   {t(error.key, error.values)}
                 </p>
               )}
+              <StudyDetails
+                details={card.details}
+                targetLang={card.targetLang}
+              />
             </div>
           )}
         </article>

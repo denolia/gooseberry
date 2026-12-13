@@ -2,7 +2,20 @@
   --bottom-panel-content-width: 900px;
 }
 
+.session,
+.card,
+.answerWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.card,
+.answerWrap {
+  flex: 1;
+}
+
 .session {
+  min-height: calc(100dvh - var(--bottom-panel-height));
   width: min(100%, 900px);
   margin: 0 auto;
   padding-top: 0.75rem;
@@ -363,6 +376,54 @@
   font-weight: 400;
 }
 
+.details {
+  width: min(calc(100% - 2rem), 60ch);
+  margin: auto auto 0;
+  padding-block: 0.5rem;
+  text-align: start;
+}
+
+.details summary {
+  min-height: 3rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-weight: 500;
+  cursor: pointer;
+  scroll-margin-block-end: calc(var(--bottom-panel-height) + 1rem);
+}
+
+.details summary:hover,
+.details[open] summary {
+  color: var(--foreground);
+}
+
+.details summary::marker {
+  color: var(--text-secondary);
+  font-size: 0.8em;
+}
+
+.details dl {
+  display: grid;
+  gap: 0.875rem;
+  padding-block: 0.25rem 1rem;
+}
+
+.details dl > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 26%) minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+
+.details dt {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.details dd {
+  white-space: pre-wrap;
+}
+
 .revealButton {
   display: flex;
   width: 100%;
@@ -655,6 +716,10 @@
 }
 
 @media (max-width: 640px) {
+  .details dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .exerciseMeta {
     flex-wrap: wrap;
     align-items: center;

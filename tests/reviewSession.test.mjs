@@ -292,7 +292,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     };
   }
   const jsx = (type, props) =>
-    type === BottomPanelLayout || type === StudyAnswer
+    type === BottomPanelLayout || type === StudyAnswer || type === StudyDetails
       ? type(props)
       : { type, props };
   const display = {
@@ -302,7 +302,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       default: new Proxy({}, { get: (_target, key) => key }),
     },
   };
-  const { StudyAnswer } = transpile(
+  const { StudyAnswer, StudyDetails } = transpile(
     "../src/components/review/StudyAnswer.tsx",
     display,
   );
@@ -319,7 +319,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     {
       react,
       ...display,
-      "./StudyAnswer": { StudyAnswer },
+      "./StudyAnswer": { StudyAnswer, StudyDetails },
       "lucide-react": {
         BookOpen: "svg",
         Leaf: "svg",
@@ -486,6 +486,69 @@ test("Finnish recall prompts with one translation and reveals both versions of t
   ])
     assert.equal(answer.split(value).length, 2);
   assert.match(answer, /Standard Minä olen kotona.*Colloquial Mä oon kotona/);
+});
+
+test("details are local to the revealed exercise and their keyboard controls never grade it", async (t) => {
+  const session = setup(t, [
+    {
+      ...fixture,
+      original: "impetus",
+      wordForms: [{ label: "plural", value: "impetuses" }],
+      details: {
+        alternativeTranslations: ["импульс", "стимул"],
+        usage: "Written usage",
+        usageFrequency: "✅",
+        stylisticKind: "neutral",
+      },
+    },
+    {
+      ...fixture,
+      id: "sentence",
+      original: "It is a long sentence. ".repeat(60),
+      translation: "Это длинное предложение. ".repeat(60),
+      sample: "",
+      sampleTranslation: "",
+      wordForms: [],
+      details: { literalTranslation: "Дословно", stylisticKind: "formal" },
+    },
+    {
+      ...fixture,
+      id: "plain",
+      sample: "",
+      sampleTranslation: "",
+      wordForms: [],
+    },
+  ]);
+  const disclosures = (tree) => nodes(tree, (node) => node.type === "details");
+  assert.equal(disclosures(await session.ready()).length, 0);
+  const requestCount = session.requests.length;
+  session.key(" ");
+  const revealed = session.render();
+  const [details] = disclosures(revealed);
+  assert.ok(details);
+  assert.equal(details.props.open, undefined);
+  assert.match(
+    text(details),
+    /Other translationsимпульс, стимул.*Written usage.*Common.*neutral/,
+  );
+  assert.match(text(revealed), /Plural impetuses/);
+  assert.equal(text(revealed).includes("Standard"), false);
+  for (const key of [" ", "Enter"])
+    assert.equal(session.key(key, { tag: "summary" }).defaultPrevented, false);
+  assert.equal(session.submissions.length, 0);
+  assert.equal(session.requests.length, requestCount);
+  session.key("2");
+  assert.equal(disclosures(await session.ready()).length, 0);
+  session.key(" ");
+  const sentence = session.render();
+  const [next] = disclosures(sentence);
+  assert.equal(next.props.open, undefined);
+  assert.match(text(next), /Дословно.*formal/);
+  assert.doesNotMatch(text(sentence), /impetuses|Written usage|monikossa/);
+  session.key("2");
+  await session.ready();
+  session.key(" ");
+  assert.equal(disclosures(session.render()).length, 0);
 });
 
 test("selected due-only sessions keep scope on refills and switch set, direction and audio with each card", async (t) => {

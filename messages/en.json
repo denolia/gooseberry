@@ -494,6 +494,15 @@
     "studyDaySettingsHelp": "Your allowance, leaves and streaks reset at 2 am in this time zone. The allowance applies to each set. Time-zone changes take effect at the next study-day boundary."
   },
   "reviewSession": {
+    "moreDetails": "More details",
+    "alternatives": "Other translations",
+    "literalMeaning": "Literal meaning",
+    "frequency": "Frequency",
+    "style": "Style",
+    "register": "Register",
+    "common": "Common",
+    "lessCommon": "Less common or specialized",
+    "rare": "Rare",
     "weHadAnIssueTryingToUpdateYourProgress": "We had an issue trying to update your progress.",
     "retry": "Retry",
     "ignore": "Ignore",
