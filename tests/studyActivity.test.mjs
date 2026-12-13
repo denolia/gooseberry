@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, beforeEach, test } from "node:test";
-import { createPostgresFixture } from "./helpers/postgres.mjs";
+import {
+  seedWordExercises,
+  createPostgresFixture,
+} from "./helpers/postgres.mjs";
 import { loadSourceModule } from "./helpers/sourceModule.mjs";
 
 const fixture = await createPostgresFixture();
@@ -31,11 +34,11 @@ async function makeSet(count = 1) {
     )
   ).rows[0];
   await client.query(
-    `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,position,created_at)
-    SELECT $1, 'guid-'||p, 'word-'||p, 'translation',p,'2026-01-01' FROM generate_series(1,$2::integer) p`,
+    `INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position,created_at)
+    SELECT $1, 'word',jsonb_build_object('forms',jsonb_build_array()),'guid-'||p, 'word-'||p, 'translation',p,'2026-01-01' FROM generate_series(1,$2::integer) p`,
     [set.id, count],
   );
-  await load("@/db/studyCardRepo").ensureStudyCards(userId, set.id);
+  await seedWordExercises(client, set.id);
   await client.query(
     "UPDATE study_card SET created_at='2026-01-01' WHERE word_set_item_id IN (SELECT id FROM word_set_item WHERE word_set_id=$1)",
     [set.id],

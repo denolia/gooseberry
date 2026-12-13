@@ -32,8 +32,8 @@ async function makeSet(count = 1) {
     )
   ).rows;
   const { rows: items } = await client.query(
-    `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,word_forms,sample,sample_translation,position,created_at)
-     SELECT $1,'guid-' || p,'word-' || p,'translation','forms','example','translated example',p*3+1,'2026-01-01'
+    `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,content_kind,word_details,example_pairs,study_example_index,position,created_at)
+     SELECT $1,'guid-' || p,'word-' || p,'translation','word','{"forms":[{"value":"forms"}]}','[{"sample":"example","translation":"translated example"}]',0,p*3+1,'2026-01-01'
      FROM generate_series(0,$2::integer-1) p RETURNING id,position`,
     [set.id, count],
   );
@@ -261,7 +261,7 @@ test("a paused production prerequisite does not unlock later types, and restorin
   assert.equal((await queue(set))[0].id, production.id);
   await answer(set, production);
   await client.query(
-    "UPDATE word_set_item SET word_forms='',sample='' WHERE id=$1",
+    "UPDATE word_set_item SET word_details=jsonb_build_object('forms',jsonb_build_array()),study_example_index=NULL WHERE id=$1",
     [set.items[0].id],
   );
   assert.deepEqual(keys(await queue(set)), ["type_answer"]);

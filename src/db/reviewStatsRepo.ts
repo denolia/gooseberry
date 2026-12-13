@@ -3,7 +3,6 @@ import { fsrsCardState, studyCard, wordSet, wordSetItem } from "@/db/schema";
 import {
   eligibleStudyCardCondition,
   availableStudyCardCondition,
-  ensureStudyCards,
 } from "@/db/studyCardRepo";
 import { and, eq, sql } from "drizzle-orm";
 import { FsrsCardState, type FsrsCardStateValue } from "@/lib/review/model";
@@ -45,7 +44,6 @@ export async function getWordSetItemReviewStats(input: {
   wordSetId: string;
   now?: Date;
 }): Promise<WordSetItemReviewStats[]> {
-  await ensureStudyCards(input.userId, input.wordSetId);
   await ensureReviewProjections(input.userId, input.wordSetId);
   const now = input.now ?? new Date();
   const day = await getStudyDay(input.userId, now);
@@ -121,7 +119,6 @@ export async function getWordSetReviewStats(input: {
   filter?: StudyFilter;
 }): Promise<WordSetReviewStats[]> {
   const selection = studySetSelection(input);
-  await ensureStudyCards(input.userId, selection);
   await ensureReviewProjections(input.userId, selection);
   const day = await getStudyDay(input.userId, input.now);
   const rows = await getDb()

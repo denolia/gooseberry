@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { createPostgresFixture } from "./helpers/postgres.mjs";
+import {
+  seedWordExercises,
+  createPostgresFixture,
+} from "./helpers/postgres.mjs";
 
 const fixture = await createPostgresFixture();
 const { client, load } = fixture;
@@ -30,11 +33,11 @@ async function makeSet() {
   ).rows;
   const [item] = (
     await client.query(
-      "INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,word_forms,position,created_at) VALUES ($1,'guid','Wort','word','Wörter',0,'2026-01-01T00:00:00Z') RETURNING id",
+      "INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,content_kind,word_details,position,created_at) VALUES ($1,'guid','Wort','word','word','{\"forms\":[{\"value\":\"Wörter\"}]}',0,'2026-01-01T00:00:00Z') RETURNING id",
       [set.id],
     )
   ).rows;
-  await load("@/db/studyCardRepo").ensureStudyCards(userId, set.id);
+  await seedWordExercises(client, set.id);
   await client.query(
     "UPDATE study_card SET created_at='2026-01-01T00:00:00Z' WHERE word_set_item_id=$1",
     [item.id],

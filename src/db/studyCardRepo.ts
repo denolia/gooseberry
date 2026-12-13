@@ -1,10 +1,7 @@
-import { getDb } from "@/db/drizzle";
 import { studyCard, wordSetItem } from "@/db/schema";
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
-import { studySetCondition, type StudySetSelection } from "@/db/studyScope";
 import {
   STUDY_CARD_TEMPLATES,
-  STUDY_CARD_TEMPLATE_KEYS,
   getStudyCardTemplate,
   type StudyCardTemplateKey,
 } from "@/lib/review/templates";
@@ -31,15 +28,37 @@ export function studyCardContentCondition(
   key: StudyCardTemplateKey,
   itemAlias?: string,
 ) {
+  const template = getStudyCardTemplate(key);
+  const column = (
+    field:
+      | "contentKind"
+      | "original"
+      | "translation"
+      | "wordDetails"
+      | "studyExampleIndex",
+  ) =>
+    itemAlias
+      ? sql`${sql.identifier(itemAlias)}.${sql.identifier(wordSetItem[field].name)}`
+      : wordSetItem[field];
+  const required = new Set(template.requiredFields);
+  // A non-null selection already refers to a complete pair on every write.
   return and(
-    ...getStudyCardTemplate(key).requiredFields.map(
-      (field) =>
-        sql`btrim(${
-          itemAlias
-            ? sql`${sql.identifier(itemAlias)}.${sql.identifier(wordSetItem[field].name)}`
-            : wordSetItem[field]
-        }, ${CONTENT_WHITESPACE}) <> ''`,
-    ),
+    sql`${column("contentKind")} IN (${sql.join(
+      template.allowedKinds.map((kind) => sql`${kind}`),
+      sql`, `,
+    )})`,
+    required.has("original")
+      ? sql`btrim(${column("original")}, ${CONTENT_WHITESPACE}) <> ''`
+      : undefined,
+    required.has("translation")
+      ? sql`btrim(${column("translation")}, ${CONTENT_WHITESPACE}) <> ''`
+      : undefined,
+    required.has("wordForms")
+      ? sql`jsonb_array_length(${column("wordDetails")}->'forms') > 0`
+      : undefined,
+    required.has("sample") || required.has("sampleTranslation")
+      ? sql`${column("studyExampleIndex")} IS NOT NULL`
+      : undefined,
   )!;
 }
 
@@ -48,27 +67,4 @@ export function availableStudyCardCondition(now: Date) {
     eq(studyCard.isSuspended, false),
     or(isNull(studyCard.buriedUntil), lte(studyCard.buriedUntil, now)),
   )!;
-}
-
-// `drizzle-kit push` applies DDL but skips data migrations. Reconciliation also
-// covers those environments without creating scheduling state or replacing IDs.
-export async function ensureStudyCards(
-  userId: string,
-  selection?: StudySetSelection,
-) {
-  const templateRows = sql.join(
-    STUDY_CARD_TEMPLATE_KEYS.map((key) => sql`(${key}::text)`),
-    sql`, `,
-  );
-  await getDb().execute(sql`
-    INSERT INTO study_card (word_set_item_id, template_key, created_at)
-    SELECT item.id, template.key,
-      CASE WHEN template.key = 'recognition' THEN item.created_at ELSE now() END
-    FROM word_set_item AS item
-    INNER JOIN word_set AS owned_set ON owned_set.id = item.word_set_id
-    CROSS JOIN (VALUES ${templateRows}) AS template(key)
-    WHERE owned_set.user_id = ${userId}
-      AND ${studySetCondition(selection, "owned_set")}
-    ON CONFLICT (word_set_item_id, template_key) DO NOTHING
-  `);
 }

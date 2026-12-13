@@ -31,8 +31,8 @@ async function makeSet(count = 3) {
   ).rows;
   const items = (
     await client.query(
-      `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,position,created_at)
-    SELECT $1,'guid-' || position,'word-' || position,'translation',position,'2026-01-01' FROM generate_series(0,$2::integer-1) position RETURNING id,position`,
+      `INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position,created_at)
+    SELECT $1,'word',jsonb_build_object('forms',jsonb_build_array()),'guid-' || position,'word-' || position,'translation',position,'2026-01-01' FROM generate_series(0,$2::integer-1) position RETURNING id,position`,
       [set.id, count],
     )
   ).rows;

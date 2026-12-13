@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, beforeEach, test } from "node:test";
-import { createPostgresFixture } from "./helpers/postgres.mjs";
+import {
+  seedWordExercises,
+  createPostgresFixture,
+} from "./helpers/postgres.mjs";
 
 const fixture = await createPostgresFixture();
 const { client, load } = fixture;
@@ -40,8 +43,8 @@ async function makeSet({ fresh = false } = {}) {
   const [item] = (
     await client.query(
       `INSERT INTO word_set_item
-    (word_set_id,anki_note_guid,original,translation,word_forms,sample,sample_translation,position,created_at)
-    VALUES ($1,'guid','Wort','word','forms','example','translated example',0,'2026-01-01') RETURNING id`,
+    (word_set_id,anki_note_guid,original,translation,content_kind,word_details,example_pairs,study_example_index,position,created_at)
+    VALUES ($1,'guid','Wort','word','word','{"forms":[{"value":"forms"}]}','[{"sample":"example","translation":"translated example"}]',0,0,'2026-01-01') RETURNING id`,
       [set.id],
     )
   ).rows;
@@ -149,11 +152,11 @@ test("direct activation respects the unseen cohort without capping unlocked sibl
   const [item] = (
     await client.query(
       `INSERT INTO word_set_item
-    (word_set_id,anki_note_guid,original,translation,position) VALUES ($1,'second','Haus','house',1) RETURNING id`,
+    (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position) VALUES ($1,'word',jsonb_build_object('forms',jsonb_build_array()),'second','Haus','house',1) RETURNING id`,
       [set.id],
     )
   ).rows;
-  await load("@/db/studyCardRepo").ensureStudyCards(userId, set.id);
+  await seedWordExercises(client, set.id);
   const [hidden] = (
     await client.query(
       "SELECT id FROM study_card WHERE word_set_item_id=$1 AND template_key='recognition'",
@@ -757,4 +760,67 @@ test("resuming an ungraded prompt after rollover tracks the new day's visibility
     repo.ReviewWordSeenTodayError,
   );
   await grade(set, resumed, { reviewedAt: new Date("2026-11-10T02:03:00Z") });
+});
+
+test("a sentence retaining five schedules only serves and counts the two directions", async () => {
+  const set = await makeSet();
+  await seedState(set, "type_answer", 2, new Date("2025-01-01"));
+  await client.query(
+    "UPDATE word_set_item SET content_kind='sentence' WHERE id=$1",
+    [set.itemId],
+  );
+  const [summary] = await stats.getWordSetReviewStats({ userId, now });
+  assert.equal(summary.cardCount, 2);
+  assert.deepEqual(
+    (await queue(set)).map((c) => c.templateKey),
+    ["recognition"],
+  );
+  await seedState(set, "recognition", 2, new Date("2027-01-01"));
+  const [card] = await queue(set);
+  assert.equal(card.templateKey, "production");
+  assert.equal(card.sample, "");
+  assert.equal(card.wordForms, "");
+  await assert.rejects(activate(set, "example"), repo.ReviewCardNotFoundError);
+  const rows = await client.query("SELECT study_card_id FROM fsrs_card_state");
+  assert.deepEqual(
+    rows.rows.map((r) => r.study_card_id).sort(),
+    Object.values(set.cards).sort(),
+  );
+});
+
+test("disabling a selected example blocks grading, then a different selection resumes the same schedule", async () => {
+  const set = await makeSet();
+  const words = load("@/db/wordSetRepo");
+  const { noteContent } = load("@/lib/vocabulary/note");
+  const original = noteContent(await words.getWordSetItem(set.itemId));
+  const owner = { id: set.id, userId };
+  const opened = await activate(set, "example");
+  await words.updateWordSetItem(owner, set.itemId, 0, {
+    ...original,
+    studyExampleIndex: null,
+  });
+  await assert.rejects(grade(set, opened), repo.ReviewCardNotFoundError);
+  const paused = await queue(set);
+  assert.ok(
+    paused.every(
+      (card) => card.templateKey !== "example" && card.sample === "",
+    ),
+  );
+  assert.equal(
+    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
+    0,
+  );
+  await words.updateWordSetItem(owner, set.itemId, 1, {
+    ...original,
+    examplePairs: [
+      ...original.examplePairs,
+      { sample: "Other", translation: "Anderes" },
+    ],
+    studyExampleIndex: 1,
+  });
+  const resumed = (await queue(set)).find((c) => c.templateKey === "example");
+  assert.equal(resumed.id, opened.card.id);
+  assert.equal(resumed.sample, "Other");
+  assert.equal(resumed.sampleTranslation, "Anderes");
+  assert.deepEqual(resumed.state, opened.card.state);
 });

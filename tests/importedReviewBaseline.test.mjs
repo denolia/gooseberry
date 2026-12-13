@@ -53,8 +53,8 @@ async function importedCard(state = baseline) {
   ).rows;
   const [item] = (
     await client.query(
-      `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,position,created_at)
-     VALUES ($1,'new-export-guid','kissa','кот',0,$2) RETURNING id`,
+      `INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position,created_at)
+     VALUES ($1,'word',jsonb_build_object('forms',jsonb_build_array()),'new-export-guid','kissa','кот',0,$2) RETURNING id`,
       [set.id, now],
     )
   ).rows;

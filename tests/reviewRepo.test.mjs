@@ -1,3 +1,4 @@
+import * as studyFields from "../src/lib/vocabulary/studyFields.ts";
 import { messageErrors } from "./helpers/i18n.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,7 +43,10 @@ function loadRepo({
     templateKey,
     original: "Hallo",
     translation: "Hello",
-    wordForms: "",
+    contentKind: "word",
+    wordDetails: { forms: [] },
+    examplePairs: [],
+    studyExampleIndex: null,
     sample: "",
     sampleTranslation: "",
     comments: "",
@@ -193,16 +197,11 @@ function loadRepo({
         FsrsCardState: { New: 0 },
         ReviewRatingSchema: { parse: (value) => value },
       },
+      "@/lib/vocabulary/studyFields": studyFields,
       "@/db/studyCardRepo": {
         availableStudyCardCondition: () => ({ op: "available" }),
         eligibleStudyCardCondition: () => ({ op: "eligible" }),
         studyCardContentCondition: () => ({ op: "content-eligible" }),
-        ensureStudyCards: async (userId, wordSetId) => {
-          calls.executes.push({
-            strings: ["INSERT INTO study_card (...) ON CONFLICT"],
-            values: [userId, wordSetId],
-          });
-        },
       },
       "@/db/reviewProjectionRepo": { ensureReviewProjections: async () => {} },
       "@/db/studyScope": {
@@ -257,7 +256,7 @@ function loadRepo({
   return { repo: exports, calls };
 }
 
-test("reconciles missing native card identities before selecting a due card", async () => {
+test("selecting a due card does not create identities", async () => {
   const { repo, calls } = loadRepo();
   const result = await repo.getNextDueReviewCard({
     userId: "user-1",
@@ -266,11 +265,7 @@ test("reconciles missing native card identities before selecting a due card", as
   });
 
   assert.equal(result.id, "11111111-1111-4111-8111-111111111111");
-  assert.equal(calls.executes.length, 1);
-  assert.match(
-    calls.executes[0].strings.join(" "),
-    /INSERT INTO study_card .* ON CONFLICT/s,
-  );
+  assert.equal(calls.executes.length, 0);
   // The candidate CTE and the card SELECT form one executed SQL statement.
   assert.equal(calls.selects, 2);
 });

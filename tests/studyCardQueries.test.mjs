@@ -19,6 +19,10 @@ const tomorrow = "2026-10-11T12:00:00.000Z";
 // filtering, projection decoding and conflict handling execute as written.
 function createFixture({ complete = true, empty = false } = {}) {
   const storage = new SQL.Database();
+  storage.create_function(
+    "jsonb_array_length",
+    (value) => JSON.parse(value).length,
+  );
   storage.create_function("now", () => now.toISOString());
   storage.create_function("gen_random_uuid", () => crypto.randomUUID());
   storage.create_function("btrim", (value, characters) => {
@@ -36,7 +40,7 @@ function createFixture({ complete = true, empty = false } = {}) {
     );
     CREATE TABLE word_set_item (
       id TEXT PRIMARY KEY, word_set_id TEXT, original TEXT, translation TEXT,
-      word_forms TEXT, sample TEXT, sample_translation TEXT, comments TEXT,
+      content_kind TEXT DEFAULT 'word', word_details TEXT, example_pairs TEXT, study_example_index INTEGER, comments TEXT,
       tags TEXT, position INTEGER, created_at TEXT, last_exposed_at TEXT
     );
     CREATE TABLE study_card (
@@ -60,6 +64,10 @@ function createFixture({ complete = true, empty = false } = {}) {
       rating INTEGER, reviewed_at TEXT
     );
   `);
+  storage.run(`CREATE TRIGGER seed_fixture_cards AFTER INSERT ON word_set_item BEGIN
+    INSERT INTO study_card(word_set_item_id,template_key,created_at)
+    SELECT NEW.id,column1,NEW.created_at FROM (VALUES ('recognition'),('production'),('word_forms'),('type_answer'),('example'));
+  END`);
   storage.run("INSERT INTO word_set VALUES (?, ?, ?, ?, ?)", [
     "set-1",
     "user-1",
@@ -68,15 +76,26 @@ function createFixture({ complete = true, empty = false } = {}) {
     "RU",
   ]);
   storage.run(
-    "INSERT INTO word_set_item (id,word_set_id,original,translation,word_forms,sample,sample_translation,comments,tags,position,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO word_set_item (id,word_set_id,original,translation,word_details,example_pairs,study_example_index,comments,tags,position,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       "item-1",
       "set-1",
       empty ? "\n\t" : "monikko",
       empty ? "" : "множественное число",
-      complete && !empty ? "monikot" : "\n\t",
-      complete && !empty ? "Sana on monikossa." : "",
-      complete && !empty ? "Слово во множественном числе." : "",
+      JSON.stringify({
+        forms: complete && !empty ? [{ value: "monikot" }] : [],
+      }),
+      JSON.stringify(
+        complete && !empty
+          ? [
+              {
+                sample: "Sana on monikossa.",
+                translation: "Слово во множественном числе.",
+              },
+            ]
+          : [],
+      ),
+      complete && !empty ? 0 : null,
       "",
       "",
       0,
@@ -88,13 +107,6 @@ function createFixture({ complete = true, empty = false } = {}) {
   );
   const database = drizzle(async (query, params) => {
     const adapted = query
-      .replace(
-        /CROSS JOIN \(VALUES ([\s\S]*?)\) AS template\(key\)/g,
-        (_full, values) => {
-          const rows = [...values.matchAll(/\((\$\d+)::text\)/g)];
-          return `CROSS JOIN (${rows.map((row) => `SELECT ${row[1]} AS key`).join(" UNION ALL ")}) AS template`;
-        },
-      )
       .replace(/::(?:text|integer)/g, "")
       .replace(/ ~ /g, " REGEXP ")
       .replace(/\$(\d+)/g, "?$1");
@@ -260,8 +272,8 @@ test("blank optional content pauses an exercise and restores its ID and schedule
   const { repo, stats, storage, cards, setState } = createFixture();
   await queue(repo);
   const wordFormsId = setState("word_forms", { reps: 9 });
-  storage.run("UPDATE word_set_item SET word_forms = ? WHERE id = ?", [
-    "\n\t",
+  storage.run("UPDATE word_set_item SET word_details = ? WHERE id = ?", [
+    JSON.stringify({ forms: [] }),
     "item-1",
   ]);
   assert.equal((await queue(repo)).length, 4);
@@ -277,7 +289,7 @@ test("blank optional content pauses an exercise and restores its ID and schedule
     wordFormsId,
   );
   storage.run(
-    "UPDATE word_set_item SET word_forms = 'monikot' WHERE id = 'item-1'",
+    `UPDATE word_set_item SET word_details = '{"forms":[{"value":"monikot"}]}' WHERE id = 'item-1'`,
   );
   const [restored] = await stats.getWordSetItemReviewStats({
     userId: "user-1",
@@ -332,23 +344,20 @@ test("empty fields and foreign users do not produce ready exercises", async () =
 test("availability treats Unicode whitespace exactly like String.trim", async () => {
   const { repo, stats, storage } = createFixture();
   const whitespace = "\u00a0\ufeff\u1680\u2001\u202f\u3000\n\t";
-  storage.run("UPDATE word_set_item SET word_forms = ?, sample = ?", [
-    whitespace,
-    whitespace,
-  ]);
+  storage.run("UPDATE word_set_item SET original = ?", [whitespace]);
   assert.deepEqual(
-    (await queue(repo)).map((card) => card.templateKey).sort(),
-    ["recognition", "production", "type_answer"].sort(),
+    (await queue(repo)).map((card) => card.templateKey),
+    ["example"],
   );
   const [set] = await stats.getWordSetReviewStats({ userId: "user-1", now });
-  assert.equal(set.cardCount, 3);
+  assert.equal(set.cardCount, 1);
 });
 
 test("new cards use recognition, production, then typing and scheduled reviews take priority", async () => {
   const { repo, storage, setState } = createFixture({ complete: false });
-  storage.run(`INSERT INTO word_set_item (id,word_set_id,original,translation,word_forms,sample,sample_translation,comments,tags,position,created_at)
-    SELECT 'item-2', word_set_id, 'kissa', 'кот', word_forms, sample,
-      sample_translation, comments, tags, 1, created_at
+  storage.run(`INSERT INTO word_set_item (id,word_set_id,original,translation,word_details,example_pairs,study_example_index,comments,tags,position,created_at)
+    SELECT 'item-2', word_set_id, 'kissa', 'кот', word_details, example_pairs,
+      study_example_index, comments, tags, 1, created_at
     FROM word_set_item WHERE id = 'item-1'`);
   const cards = await queue(repo);
   assert.deepEqual(
@@ -372,9 +381,9 @@ test("new-card ordering keeps word order and template priority across prefetch e
   const { repo, storage } = createFixture();
   for (let position = 1; position < 8; position += 1) {
     storage.run(
-      `INSERT INTO word_set_item (id,word_set_id,original,translation,word_forms,sample,sample_translation,comments,tags,position,created_at)
-      SELECT ?, word_set_id, original || ?, translation, word_forms, sample,
-        sample_translation, comments, tags, ?, created_at
+      `INSERT INTO word_set_item (id,word_set_id,original,translation,word_details,example_pairs,study_example_index,comments,tags,position,created_at)
+      SELECT ?, word_set_id, original || ?, translation, word_details, example_pairs,
+        study_example_index, comments, tags, ?, created_at
       FROM word_set_item WHERE id = 'item-1'`,
       [`item-${position + 1}`, String(position), position],
     );
@@ -437,16 +446,17 @@ test("review writes reject inactive, unsupported and unowned card identities", a
   );
 });
 
-test("reconciliation preserves preexisting recognition identity and history", async () => {
+test("queue reads preserve existing identities and history without filling missing cards", async () => {
   const { repo, storage, setState } = createFixture();
   const introducedAt = "2026-02-01T12:00:00.000Z";
   storage.run(
-    "INSERT INTO study_card (id,word_set_item_id,template_key,created_at) VALUES ('legacy-recognition', 'item-1', 'recognition', ?)",
+    "UPDATE study_card SET id='legacy-recognition', created_at=? WHERE template_key='recognition'",
     [introducedAt],
   );
+  storage.run("DELETE FROM study_card WHERE template_key='production'");
   setState("recognition", { reps: 12 });
   const due = await queue(repo);
-  assert.equal(due.length, 4);
+  assert.equal(due.length, 3);
   assert(!due.some((card) => card.id === "legacy-recognition"));
   assert.deepEqual(
     storage.exec(

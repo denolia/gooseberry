@@ -1,3 +1,5 @@
+import { studyFields } from "@/lib/vocabulary/studyFields";
+import type { VocabularyNote } from "@/lib/vocabulary/note";
 import { MessageError } from "@/i18n/errors";
 import { getDb } from "@/db/drizzle";
 import {
@@ -29,7 +31,6 @@ import {
 import {
   eligibleStudyCardCondition,
   availableStudyCardCondition,
-  ensureStudyCards,
 } from "@/db/studyCardRepo";
 import { STUDY_CARD_INTRODUCTION_ORDER } from "@/lib/review/policy";
 import { ensureReviewProjections } from "@/db/reviewProjectionRepo";
@@ -91,29 +92,41 @@ export type DueReviewCard = {
   revision: number | null;
 };
 
-type ReviewCardRow = Omit<DueReviewCard, "state" | "revision"> & {
-  introducedAt: Date;
-  baseline: SerializedFsrsStateProjection | null;
-  introductionAllowed: boolean;
-  allowanceAllowed: boolean;
-  lastExposedAt: Date | null;
-  isSuspended: boolean;
-  buriedUntil: Date | null;
-  projection: {
-    dueAt: Date;
-    stability: number;
-    difficulty: number;
-    elapsedDays: number;
-    scheduledDays: number;
-    learningSteps: number;
-    reps: number;
-    lapses: number;
-    state: number;
-    lastReviewAt: Date | null;
-    schedulerVersion: string;
-    revision: number;
-  } | null;
-};
+type ReviewCardRow = Omit<
+  DueReviewCard,
+  | "state"
+  | "revision"
+  | "sample"
+  | "wordForms"
+  | "sampleTranslation"
+  | "comments"
+> &
+  Pick<
+    VocabularyNote,
+    "contentKind" | "examplePairs" | "studyExampleIndex" | "wordDetails"
+  > & {
+    introducedAt: Date;
+    baseline: SerializedFsrsStateProjection | null;
+    introductionAllowed: boolean;
+    allowanceAllowed: boolean;
+    lastExposedAt: Date | null;
+    isSuspended: boolean;
+    buriedUntil: Date | null;
+    projection: {
+      dueAt: Date;
+      stability: number;
+      difficulty: number;
+      elapsedDays: number;
+      scheduledDays: number;
+      learningSteps: number;
+      reps: number;
+      lapses: number;
+      state: number;
+      lastReviewAt: Date | null;
+      schedulerVersion: string;
+      revision: number;
+    } | null;
+  };
 
 export async function getNextDueReviewCard(input: {
   userId: string;
@@ -137,7 +150,6 @@ export async function getDueReviewCards(input: {
   studyDay?: StudyDayContext;
 }): Promise<DueReviewCard[]> {
   const selection = studySetSelection(input);
-  await ensureStudyCards(input.userId, selection);
   await ensureReviewProjections(input.userId, selection);
   const day = input.studyDay ?? (await getStudyDay(input.userId, input.now));
 
@@ -335,8 +347,7 @@ export async function activateReviewCard(input: {
   exposure: StudyExposure;
   studyDay: StudyDayContext;
 }> {
-  // The queue reconciles identities in bulk. Activation repairs only this
-  // known card if needed; it must not scan or rebuild the entire set per display.
+  // Repair only the activated card’s scheduling projection.
   await ensureReviewProjections(
     input.userId,
     input.wordSetId,
@@ -878,10 +889,10 @@ function baseCardQuery(
       templateKey: studyCard.templateKey,
       original: wordSetItem.original,
       translation: wordSetItem.translation,
-      wordForms: wordSetItem.wordForms,
-      sample: wordSetItem.sample,
-      sampleTranslation: wordSetItem.sampleTranslation,
-      comments: wordSetItem.comments,
+      contentKind: wordSetItem.contentKind,
+      wordDetails: wordSetItem.wordDetails,
+      examplePairs: wordSetItem.examplePairs,
+      studyExampleIndex: wordSetItem.studyExampleIndex,
       tags: wordSetItem.tags,
       introducedAt: studyCard.createdAt,
       baseline: studyCardImportBaseline.baselineState,
@@ -1053,10 +1064,8 @@ function toDueReviewCard(row: ReviewCardRow): DueReviewCard {
     templateKey: row.templateKey,
     original: row.original,
     translation: row.translation,
-    wordForms: row.wordForms,
-    sample: row.sample,
-    sampleTranslation: row.sampleTranslation,
-    comments: row.comments,
+    ...studyFields(row),
+    comments: "",
     tags: row.tags,
     state: row.projection
       ? projectionFromRow(row.projection)

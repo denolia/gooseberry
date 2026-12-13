@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { createPostgresFixture } from "./helpers/postgres.mjs";
+import {
+  seedWordExercises,
+  createPostgresFixture,
+} from "./helpers/postgres.mjs";
 import { loadSourceModule } from "./helpers/sourceModule.mjs";
 
 const fixture = await createPostgresFixture();
@@ -42,13 +45,13 @@ async function makeSet({
   ).rows;
   const items = (
     await client.query(
-      `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,word_forms,sample,sample_translation,position,created_at)
-    SELECT $1, 'guid-'||p, 'word-'||p, 'translation', 'forms', 'example', 'translated example', $3::integer + p*10, '2026-01-01'
+      `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,content_kind,word_details,example_pairs,study_example_index,position,created_at)
+    SELECT $1, 'guid-'||p, 'word-'||p, 'translation', 'word','{"forms":[{"value":"forms"}]}','[{"sample":"example","translation":"translated example"}]',0, $3::integer + p*10, '2026-01-01'
     FROM generate_series(0,$2::integer-1) p RETURNING id,position`,
       [set.id, count, offset],
     )
   ).rows.sort((a, b) => a.position - b.position);
-  await load("@/db/studyCardRepo").ensureStudyCards(owner, set.id);
+  await seedWordExercises(client, set.id);
   await client.query(
     "UPDATE study_card SET created_at='2026-01-01' WHERE word_set_item_id IN (SELECT id FROM word_set_item WHERE word_set_id=$1)",
     [set.id],
@@ -429,24 +432,15 @@ test("shared mutation APIs derive ownership from cards, preserve retries and rej
   );
 });
 
-test("subset reconciliation repairs only selected sets and an empty selection reconciles none", async () => {
+test("queue reads never recreate missing exercises for any scope", async () => {
   const a = await makeSet();
-  const b = await makeSet();
+  await makeSet();
   await client.query("DELETE FROM study_card");
-  assert.deepEqual(await queue({ kind: "sets", setIds: [] }), []);
+  for (const scope of [{ kind: "sets", setIds: [] }, selected(a), all]) {
+    assert.deepEqual(await queue(scope), []);
+  }
   assert.equal(
     (await client.query("SELECT count(*) FROM study_card")).rows[0].count,
     0,
   );
-  await queue(selected(a));
-  assert.equal(
-    (await client.query("SELECT count(*) FROM study_card")).rows[0].count,
-    5,
-  );
-  await queue(all);
-  assert.equal(
-    (await client.query("SELECT count(*) FROM study_card")).rows[0].count,
-    10,
-  );
-  assert.equal((await queue(selected(b))).length, 1);
 });

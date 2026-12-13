@@ -71,7 +71,6 @@ function loadRepo(rows) {
       "@/db/studyCardRepo": {
         eligibleStudyCardCondition: expression,
         availableStudyCardCondition: expression,
-        ensureStudyCards: async () => {},
       },
       "@/db/reviewProjectionRepo": { ensureReviewProjections: async () => {} },
       "@/db/studyAllowance": { studyWordAvailabilityCondition: expression },
