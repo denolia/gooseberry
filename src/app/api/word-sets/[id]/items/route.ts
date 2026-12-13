@@ -3,7 +3,6 @@ import { auth } from "@/auth";
 import {
   addItemsToWordSet,
   deleteWordSetItem,
-  getExistingSourceTranslationIds,
   getWordSet,
   getWordSetItems,
   getWordSetItem,
@@ -11,29 +10,38 @@ import {
 } from "@/db/wordSetRepo";
 import { getTranslationsByIds } from "@/db/translationRepo";
 import { getWordSetItemReviewStats } from "@/db/reviewStatsRepo";
-import { mapTranslationToWordSetItem } from "@/app/utils/ankiMapper";
+import { noteFromTranslation } from "@/app/utils/cardDraft";
 import { TranslationResponseSchema } from "@/app/utils/translationSchema";
 import { generateAnkiGuid } from "@/lib/anki/guidGenerator";
 import { z } from "zod";
 
-import { CardFieldsSchema } from "@/app/utils/cardDraft";
-import { ExamplePairsSchema } from "@/lib/vocabulary/note";
+import {
+  VocabularyNoteSchema,
+  NewVocabularyNoteSchema,
+} from "@/lib/vocabulary/note";
+import {
+  getLanguageCode,
+  isSourceLanguage,
+  isTargetLanguage,
+} from "@/components/ui/Languages";
 
+type LanguagePair = { sourceLang: string; targetLang: string };
+function code(value: string) {
+  return isSourceLanguage(value) || isTargetLanguage(value)
+    ? getLanguageCode(value)
+    : value.toLowerCase();
+}
+function sameLanguages(a: LanguagePair, b: LanguagePair) {
+  return (
+    code(a.sourceLang) === code(b.sourceLang) &&
+    code(a.targetLang) === code(b.targetLang)
+  );
+}
 const AddItemsSchema = z.object({
   translationHistoryIds: z.array(z.string().uuid()),
 });
-
-const UpdateItemSchema = z.object({
-  original: z.string().trim().max(10000).optional(),
-  translation: z.string().trim().max(10000).optional(),
-  wordForms: z.string().max(20000).optional(),
-  sample: z.string().max(50000).optional(),
-  sampleTranslation: z.string().max(50000).optional(),
-  comments: z.string().max(50000).optional(),
-  tags: z.string().max(2000).optional(),
-  position: z.number().int().optional(),
-  contentRevision: z.number().int().min(0).optional(),
-  examplePairs: ExamplePairsSchema.optional(),
+const UpdateItemSchema = VocabularyNoteSchema.safeExtend({
+  contentRevision: z.int().nonnegative(),
 });
 
 const DeleteItemSchema = z.object({
@@ -122,117 +130,71 @@ export async function POST(
     }
 
     const body = await request.json();
-    if ("card" in body) {
+    const wrongLanguages = () =>
+      NextResponse.json(
+        { errorCode: "errors.chooseASetWithTheSameLanguagesAsThisTranslation" },
+        { status: 400 },
+      );
+    if (body && typeof body === "object" && "card" in body) {
       const input = z
         .object({
-          card: CardFieldsSchema,
+          card: NewVocabularyNoteSchema,
           sourceLang: z.string(),
           targetLang: z.string(),
         })
         .parse(body);
-      if (
-        input.sourceLang !== wordSet.sourceLang ||
-        input.targetLang !== wordSet.targetLang
-      ) {
-        return NextResponse.json(
-          {
-            errorCode: "errors.chooseASetWithTheSameLanguagesAsThisTranslation",
-          },
-          { status: 400 },
-        );
-      }
-      const existing = await getWordSetItems(id);
-      const duplicate = existing.find((item) =>
-        Object.entries(input.card).every(
-          ([key, value]) => item[key as keyof typeof input.card] === value,
-        ),
-      );
-      if (duplicate)
-        return NextResponse.json({
-          success: true,
-          count: 0,
-          skippedCount: 1,
-          itemId: duplicate.id,
-        });
-      const inserted = await addItemsToWordSet(id, [
+      if (!sameLanguages(wordSet, input)) return wrongLanguages();
+      const [saved] = await addItemsToWordSet(wordSet, [
         {
-          ...input.card,
+          note: input.card,
           ankiNoteGuid: generateAnkiGuid(id, crypto.randomUUID()),
-          position: Math.max(-1, ...existing.map((item) => item.position)) + 1,
         },
       ]);
+      if (!saved)
+        return NextResponse.json(
+          { errorCode: "errors.wordSetNotFound" },
+          { status: 404 },
+        );
+      const { inserted, ...item } = saved;
       return NextResponse.json({
         success: true,
-        count: 1,
-        skippedCount: 0,
-        itemId: inserted?.[0].id,
+        count: inserted ? 1 : 0,
+        skippedCount: inserted ? 0 : 1,
+        itemId: item.id,
+        item,
       });
     }
     const { translationHistoryIds } = AddItemsSchema.parse(body);
-
-    // Get translations from history
     const translations = await getTranslationsByIds(
       translationHistoryIds,
       session.user.id,
     );
-
-    if (translations.length === 0) {
+    if (
+      !translations.length ||
+      translations.length !== new Set(translationHistoryIds).size
+    ) {
       return NextResponse.json(
         { errorCode: "errors.noValidTranslationsFound" },
         { status: 400 },
       );
     }
-
-    const existingSourceTranslationIds = new Set(
-      await getExistingSourceTranslationIds(
-        id,
-        translations.map((t) => t.id),
-      ),
+    if (!translations.every((t) => sameLanguages(wordSet, t)))
+      return wrongLanguages();
+    const saved = await addItemsToWordSet(
+      wordSet,
+      translations.map((t) => ({
+        note: noteFromTranslation(
+          TranslationResponseSchema.parse(t.responseJson),
+        ),
+        sourceTranslationId: t.id,
+        ankiNoteGuid: generateAnkiGuid(id, t.id),
+      })),
     );
-
-    const newTranslations = translations.filter(
-      (translation) => !existingSourceTranslationIds.has(translation.id),
-    );
-
-    const skippedCount = translations.length - newTranslations.length;
-
-    if (newTranslations.length === 0) {
-      return NextResponse.json({
-        success: true,
-        count: 0,
-        skippedCount,
-      });
-    }
-
-    // Get current max position
-    const existingItems = await getWordSetItems(id);
-    let nextPosition = existingItems.length;
-
-    // Map translations to word set items
-    const items = newTranslations.map((translation) => {
-      const translationData = TranslationResponseSchema.parse(
-        translation.responseJson,
-      );
-
-      const mappedFields = mapTranslationToWordSetItem(
-        translationData,
-        translation.id,
-        translation.sourceLang,
-      );
-
-      return {
-        ankiNoteGuid: generateAnkiGuid(id, translation.id),
-        ...mappedFields,
-        position: nextPosition++,
-      };
-    });
-
-    await addItemsToWordSet(id, items);
-
+    const count = saved.filter((item) => item.inserted).length;
     return NextResponse.json({
       success: true,
-      count: items.length,
-      skippedCount,
+      count,
+      skippedCount: translations.length - count,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -284,7 +246,7 @@ export async function PATCH(
       );
     }
 
-    const validated = UpdateItemSchema.parse(updates);
+    const { contentRevision, ...validated } = UpdateItemSchema.parse(updates);
     const existingItem = await getWordSetItem(itemId);
     if (!existingItem || existingItem.wordSetId !== id)
       return NextResponse.json(
@@ -293,14 +255,19 @@ export async function PATCH(
       );
     if (
       !existingItem.sourceNoteKey &&
-      (validated.original === "" || validated.translation === "")
+      (!validated.original.trim() || !validated.translation.trim())
     )
       return NextResponse.json(
         { errorCode: "errors.sourceWordAndTranslationAreRequired" },
         { status: 400 },
       );
 
-    const updatedItem = await updateWordSetItem(id, itemId, validated);
+    const updatedItem = await updateWordSetItem(
+      wordSet,
+      itemId,
+      contentRevision,
+      validated,
+    );
 
     if (!updatedItem) {
       return NextResponse.json(
@@ -309,7 +276,7 @@ export async function PATCH(
       );
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, item: updatedItem });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

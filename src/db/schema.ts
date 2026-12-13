@@ -19,7 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { SerializedFsrsStateProjection } from "@/lib/review/fsrs";
-import type { Example } from "@/lib/vocabulary/note";
+import type { ContentKind, Example, WordDetails } from "@/lib/vocabulary/note";
 
 const bytea = customType<{ data: Uint8Array; driverData: unknown }>({
   dataType() {
@@ -222,9 +222,9 @@ export const wordSetItem = pgTable(
     // Study content fields (also mapped to the Gooseberry Anki note type)
     original: text("original").notNull(),
     translation: text("translation").notNull(),
-    wordForms: text("word_forms").default("").notNull(),
-    sample: text("sample").default("").notNull(),
-    sampleTranslation: text("sample_translation").default("").notNull(),
+    contentKind: text("content_kind").$type<ContentKind>().notNull(),
+    wordDetails: jsonb("word_details").$type<WordDetails>().notNull(),
+    studyExampleIndex: integer("study_example_index"),
     comments: text("comments").default("").notNull(),
     tags: text("tags").default("").notNull(),
 
@@ -253,6 +253,22 @@ export const wordSetItem = pgTable(
       .notNull(),
   },
   (t) => ({
+    kindCheck: check(
+      "word_set_item_content_kind_check",
+      sql`${t.contentKind} in ('word', 'phrase', 'sentence')`,
+    ),
+    detailsCheck: check(
+      "word_set_item_word_details_check",
+      sql`jsonb_typeof(${t.wordDetails}) = 'object' AND ${t.wordDetails} ? 'forms' AND jsonb_typeof(${t.wordDetails}->'forms') = 'array'`,
+    ),
+    pairsCheck: check(
+      "word_set_item_example_pairs_check",
+      sql`jsonb_typeof(${t.examplePairs}) = 'array' AND jsonb_array_length(${t.examplePairs}) <= 20`,
+    ),
+    selectionCheck: check(
+      "word_set_item_study_example_index_check",
+      sql`${t.studyExampleIndex} IS NULL OR (${t.studyExampleIndex} >= 0 AND ${t.studyExampleIndex} < jsonb_array_length(${t.examplePairs}))`,
+    ),
     setIdPositionIdx: index("word_set_item_set_id_position_idx").on(
       t.wordSetId,
       t.position,

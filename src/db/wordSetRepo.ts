@@ -1,10 +1,14 @@
 import { MessageError } from "@/i18n/errors";
 import type { ErrorMessageKey, MessageValues } from "@/i18n/messages";
 import { getDb } from "@/db/drizzle";
-import { studyCard, wordSet, wordSetItem } from "@/db/schema";
-import { and, eq, desc, inArray, sql } from "drizzle-orm";
-import { STUDY_CARD_TEMPLATE_KEYS } from "@/lib/review/templates";
-import type { Example } from "@/lib/vocabulary/note";
+import { wordSet, wordSetItem } from "@/db/schema";
+import { and, eq, desc, sql } from "drizzle-orm";
+import { insertStudyCards } from "@/db/writeStudyCards";
+import {
+  VocabularyNoteSchema,
+  NewVocabularyNoteSchema,
+  type VocabularyNote,
+} from "@/lib/vocabulary/note";
 
 export async function createWordSet(input: {
   userId: string;
@@ -83,74 +87,72 @@ export async function deleteWordSet(id: string, userId: string) {
     .where(and(eq(wordSet.id, id), eq(wordSet.userId, userId)));
 }
 
+type SavedNote = VocabularyNote & {
+  id: string;
+  contentRevision: number;
+};
+
+const savedColumns = sql`id, content_revision AS "contentRevision",
+  original, translation, tags, comments, content_kind AS "contentKind",
+  word_details AS "wordDetails", example_pairs AS "examplePairs",
+  study_example_index AS "studyExampleIndex"`;
+
+// Lock the destination before taking the snapshot used for duplicate detection
+// and append positions. Neon executes both statements in one transaction.
 export async function addItemsToWordSet(
-  wordSetId: string,
+  set: Pick<
+    typeof wordSet.$inferSelect,
+    "id" | "userId" | "sourceLang" | "targetLang"
+  >,
   items: Array<{
+    note: VocabularyNote;
     ankiNoteGuid: string;
-    original: string;
-    translation: string;
-    wordForms?: string;
-    sample?: string;
-    sampleTranslation?: string;
-    comments?: string;
-    tags?: string;
     sourceTranslationId?: string;
-    position: number;
   }>,
 ) {
-  if (items.length === 0) return;
-
-  const db = getDb();
-  const itemRows = items.map((item) => ({
-    id: crypto.randomUUID(),
-    wordSetId,
-    ankiNoteGuid: item.ankiNoteGuid,
-    original: item.original,
-    translation: item.translation,
-    wordForms: item.wordForms ?? "",
-    sample: item.sample ?? "",
-    sampleTranslation: item.sampleTranslation ?? "",
-    comments: item.comments ?? "",
-    tags: item.tags ?? "",
-    sourceTranslationId: item.sourceTranslationId ?? null,
-    position: item.position,
+  if (!items.length) return [];
+  const input = items.map(({ note, ...meta }) => ({
+    ...meta,
+    note: NewVocabularyNoteSchema.parse(note),
   }));
-
-  const [inserted] = await db.batch([
-    db.insert(wordSetItem).values(itemRows).returning({ id: wordSetItem.id }),
-    db.insert(studyCard).values(
-      itemRows.flatMap(({ id }) =>
-        STUDY_CARD_TEMPLATE_KEYS.map((templateKey) => ({
-          wordSetItemId: id,
-          templateKey,
-        })),
-      ),
-    ),
-  ]);
-
-  return inserted;
-}
-
-export async function getExistingSourceTranslationIds(
-  wordSetId: string,
-  sourceTranslationIds: string[],
-): Promise<string[]> {
-  if (sourceTranslationIds.length === 0) return [];
-
+  const owned = sql`id = ${set.id} AND user_id = ${set.userId}
+    AND source_lang = ${set.sourceLang} AND target_lang = ${set.targetLang}`;
   const db = getDb();
-  const rows = await db
-    .select({ sourceTranslationId: wordSetItem.sourceTranslationId })
-    .from(wordSetItem)
-    .where(
-      and(
-        eq(wordSetItem.wordSetId, wordSetId),
-        inArray(wordSetItem.sourceTranslationId, sourceTranslationIds),
-      ),
-    );
-
-  return rows
-    .map((row) => row.sourceTranslationId)
-    .filter((id): id is string => id !== null);
+  const [, result] = await db.batch([
+    db.execute(sql`SELECT id FROM word_set WHERE ${owned} FOR UPDATE`),
+    db.execute<SavedNote & { inserted: boolean }>(sql`
+      WITH candidates AS (
+        SELECT entry->'note' AS note, entry->>'ankiNoteGuid' AS guid,
+          (entry->>'sourceTranslationId')::uuid AS history_id, ord
+        FROM jsonb_array_elements(${JSON.stringify(input)}::jsonb) WITH ORDINALITY AS rows(entry, ord)
+        WHERE EXISTS (SELECT 1 FROM word_set WHERE ${owned})
+      ), matches AS (
+        SELECT c.*, existing.id AS duplicate_id
+        FROM candidates c LEFT JOIN LATERAL (
+          SELECT id FROM word_set_item i WHERE i.word_set_id = ${set.id} AND (
+            (c.history_id IS NOT NULL AND i.source_translation_id = c.history_id)
+            OR (c.history_id IS NULL AND i.original = c.note->>'original'
+              AND i.translation = c.note->>'translation' AND i.tags = c.note->>'tags'
+              AND i.comments = c.note->>'comments' AND i.content_kind = c.note->>'contentKind'
+              AND i.word_details = c.note->'wordDetails' AND i.example_pairs = c.note->'examplePairs')
+          ) ORDER BY i.position, i.id LIMIT 1
+        ) existing ON true
+      ), written AS (
+        INSERT INTO word_set_item (word_set_id, anki_note_guid, source_translation_id, position,
+          original, translation, tags, comments, content_kind, word_details, example_pairs, study_example_index)
+        SELECT ${set.id}::uuid, guid, history_id,
+          (SELECT COALESCE(MAX(position), -1) FROM word_set_item WHERE word_set_id = ${set.id})
+            + row_number() OVER (ORDER BY ord),
+          note->>'original', note->>'translation', note->>'tags', note->>'comments',
+          note->>'contentKind', note->'wordDetails', note->'examplePairs', (note->>'studyExampleIndex')::integer
+        FROM matches WHERE duplicate_id IS NULL RETURNING *
+      ), cards AS (${insertStudyCards("written")})
+      SELECT ${savedColumns}, true AS inserted FROM written
+      UNION ALL
+      SELECT ${savedColumns}, false AS inserted FROM word_set_item
+      WHERE id IN (SELECT duplicate_id FROM matches)`),
+  ]);
+  return result.rows;
 }
 
 export async function getWordSetItems(wordSetId: string) {
@@ -174,64 +176,37 @@ export async function getWordSetItem(itemId: string) {
 }
 
 export async function updateWordSetItem(
-  wordSetId: string,
+  set: Pick<typeof wordSet.$inferSelect, "id" | "userId">,
   itemId: string,
-  updates: {
-    original?: string;
-    translation?: string;
-    wordForms?: string;
-    sample?: string;
-    sampleTranslation?: string;
-    comments?: string;
-    tags?: string;
-    position?: number;
-    examplePairs?: Example[];
-    contentRevision?: number;
-  },
+  contentRevision: number,
+  note: VocabularyNote,
 ) {
-  const db = getDb();
-  const { contentRevision, ...content } = updates;
-  const contentFields = Object.keys(content).filter(
-    (field) => field !== "position" && field !== "examplePairs",
-  ) as (
-    | "original"
-    | "translation"
-    | "wordForms"
-    | "sample"
-    | "sampleTranslation"
-    | "comments"
-    | "tags"
-  )[];
-  const originChanges = contentFields.length
-    ? sql.join(
-        contentFields.map(
-          (field) => sql`CASE
-    WHEN ${wordSetItem[field]} IS DISTINCT FROM ${content[field]}
-    THEN ${JSON.stringify({ [field]: { origin: "edited" } })}::jsonb ELSE '{}'::jsonb END`,
-        ),
-        sql` || `,
-      )
-    : sql`'{}'::jsonb`;
-  const [item] = await db
-    .update(wordSetItem)
-    .set({
-      ...content,
-      contentRevision: sql`${wordSetItem.contentRevision} + 1`,
-      fieldOrigins: sql`${wordSetItem.fieldOrigins} || ${originChanges}`,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(wordSetItem.id, itemId),
-        eq(wordSetItem.wordSetId, wordSetId),
-        contentRevision === undefined
-          ? undefined
-          : eq(wordSetItem.contentRevision, contentRevision),
-      ),
-    )
-    .returning({ id: wordSetItem.id });
-
-  return item ?? null;
+  const values = VocabularyNoteSchema.parse(note);
+  const fields = Object.keys(values) as (keyof VocabularyNote)[];
+  const assignments = sql.join(
+    fields.map((field) => {
+      const column = wordSetItem[field];
+      return sql`${sql.identifier(column.name)} = ${sql.param(values[field], column)}`;
+    }),
+    sql`, `,
+  );
+  const changes = sql.join(
+    fields.map((field) => {
+      const column = wordSetItem[field];
+      return sql`CASE WHEN ${column} IS DISTINCT FROM ${sql.param(values[field], column)}
+      THEN ${JSON.stringify({ [field]: { origin: "edited" } })}::jsonb ELSE '{}'::jsonb END`;
+    }),
+    sql` || `,
+  );
+  const result = await getDb().execute<SavedNote>(sql`WITH written AS (
+    UPDATE word_set_item SET ${assignments}, content_revision = content_revision + 1,
+      field_origins = field_origins || ${changes}, updated_at = now()
+    WHERE id = ${itemId} AND word_set_id = ${set.id} AND content_revision = ${contentRevision}
+      AND EXISTS (SELECT 1 FROM word_set WHERE id = ${set.id} AND user_id = ${set.userId})
+    RETURNING *
+  ), cards AS (${insertStudyCards("written")})
+  SELECT ${savedColumns} FROM written`);
+  return result.rows[0] ?? null;
 }
 
 export async function deleteWordSetItem(wordSetId: string, itemId: string) {

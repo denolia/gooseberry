@@ -29,19 +29,28 @@ const makeSet = (extra = {}) =>
   });
 async function makeItem(setId, extra = {}) {
   const guid = crypto.randomUUID();
-  await repo.addItemsToWordSet(setId, [
+  const set = await repo.getWordSet(setId, userId);
+  await repo.addItemsToWordSet(set, [
     {
       ankiNoteGuid: guid,
-      original: "Haus",
-      translation: "дом",
-      wordForms: "Häuser",
-      sample: "Ein Haus.",
-      sampleTranslation: "Дом.",
-      comments: "Keep me",
-      position: 0,
-      ...extra,
+      sourceTranslationId: crypto.randomUUID(),
+      note: {
+        contentKind: "word",
+        original: "Haus",
+        translation: "дом",
+        wordDetails: { forms: [{ value: "Häuser" }] },
+        examplePairs: [{ sample: "Ein Haus.", translation: "Дом." }],
+        studyExampleIndex: 0,
+        comments: "Keep me",
+        tags: "",
+      },
     },
   ]);
+  if (extra.position)
+    await client.query(
+      "UPDATE word_set_item SET position=$1 WHERE anki_note_guid=$2",
+      [extra.position, guid],
+    );
   // Keep fresh-card due times inside this fixture's fixed clock, even when the
   // suite runs after 11 November. New cards otherwise inherit wall-clock now().
   await client.query(
@@ -124,8 +133,9 @@ test("moving retains note, cards, review history, schedules and exposure, and ap
     "lastExposedAt",
     "original",
     "translation",
-    "wordForms",
-    "sample",
+    "wordDetails",
+    "examplePairs",
+    "studyExampleIndex",
     "comments",
     "fieldOrigins",
     "examplePairs",

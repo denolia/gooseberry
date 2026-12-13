@@ -58,6 +58,7 @@ function mockCompletion(finishReason) {
   const model = "test-model";
   const response = {
     original: "Straße",
+    content_kind: "word",
     type: "noun",
     translation: "улица",
     details: Object.fromEntries(

@@ -24,8 +24,8 @@ test("admin statistics execute after all migrations and count notes and enrichme
   for (const set of sets) {
     const noteCount = set.user_id === userId ? 3 : 1;
     await fixture.client.query(
-      `INSERT INTO word_set_item (word_set_id,anki_note_guid,original,translation,position)
-       SELECT $1,'note-' || ordinal,'sana','слово',ordinal FROM generate_series(1,$2::int) ordinal`,
+      `INSERT INTO word_set_item (word_set_id,content_kind,word_details,anki_note_guid,original,translation,position)
+       SELECT $1,'word',jsonb_build_object('forms',jsonb_build_array()),'note-' || ordinal,'sana','слово',ordinal FROM generate_series(1,$2::int) ordinal`,
       [set.id, noteCount],
     );
   }

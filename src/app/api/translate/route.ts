@@ -7,7 +7,6 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import {
   BaseTranslationResponseSchema,
   FinnishTranslationResponseSchema,
-  parseFinnishTranslation,
 } from "@/app/utils/translationSchema";
 import { auth } from "@/auth";
 import { getTranslationPrompt } from "@/app/api/translate/getTranslationPrompt";
@@ -161,9 +160,7 @@ export async function POST(request: Request) {
           clearTimeout(timeoutId);
           phase = "validation";
           const content = JSON.parse(data.choices[0]?.message.content ?? "");
-          const validatedData = isFinnish
-            ? parseFinnishTranslation(content)
-            : BaseTranslationResponseSchema.parse(content);
+          const validatedData = responseSchema.parse(content);
           usageStatus = "succeeded";
           // Display the validated card before waiting for persistence.
           send({ type: "result", response: validatedData });
@@ -176,7 +173,7 @@ export async function POST(request: Request) {
               inputText: text,
               responseJson: validatedData,
               model: translationModel,
-              promptVersion: "v4",
+              promptVersion: "v5",
             });
           } catch (error) {
             console.error("Failed to save translation to DB:", {

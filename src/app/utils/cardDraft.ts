@@ -1,66 +1,68 @@
-import { z } from "zod";
-import type { Example } from "@/lib/vocabulary/note";
+import type { TranslationResponse } from "@/app/utils/translationSchema";
+import {
+  defaultStudyExampleIndex,
+  VocabularyNoteSchema,
+  type VocabularyNote,
+  type WordDetails,
+} from "@/lib/vocabulary/note";
 
-export const CardFieldsSchema = z.object({
-  original: z.string().trim().min(1).max(10000),
-  translation: z.string().trim().min(1).max(10000),
-  wordForms: z.string().max(20000),
-  sample: z.string().max(50000),
-  sampleTranslation: z.string().max(50000),
-  comments: z.string().max(50000),
-  tags: z.string().max(2000),
-});
-export type CardFields = z.infer<typeof CardFieldsSchema>;
-export type CardDraft = Omit<CardFields, "sample" | "sampleTranslation"> & {
-  examples: Example[];
-};
-
-export function draftFromFields(
-  fields: CardFields & {
-    examplePairs?: Example[];
-  },
-): CardDraft {
-  const samples = fields.sample ? fields.sample.split("; ") : [];
-  const translations = fields.sampleTranslation
-    ? fields.sampleTranslation.split("; ")
-    : [];
-  return {
-    ...fields,
-    examples: fields.examplePairs?.length
-      ? fields.examplePairs.map((pair) => ({ ...pair }))
-      : Array.from(
-          { length: Math.max(samples.length, translations.length) },
-          (_, i) => ({
-            sample: samples[i] ?? "",
-            translation: translations[i] ?? "",
-          }),
-        ),
-  };
+export function noteFromTranslation(response: TranslationResponse) {
+  const {
+    content_kind: contentKind,
+    original,
+    translation,
+    type,
+    details: d,
+  } = response;
+  const forms: WordDetails["forms"] = [];
+  if (type === "noun") {
+    for (const label of ["article", "plural", "genitive"] as const) {
+      const value = d[label];
+      if (value?.trim() && value !== "-") forms.push({ label, value });
+    }
+  }
+  if (type === "verb") {
+    for (const value of d.verb_forms ?? []) {
+      if (value.trim() && value !== "-") forms.push({ value });
+    }
+  }
+  for (const label of ["standard", "colloquial"] as const) {
+    const value = d[`${label}_form`];
+    if (value?.trim() && value !== original) forms.push({ label, value });
+  }
+  const examplePairs = response.example_usage ?? [];
+  return VocabularyNoteSchema.parse({
+    contentKind,
+    original:
+      type === "noun" && d.article ? `${d.article} ${original}` : original,
+    translation,
+    tags: type ?? "other",
+    comments: "",
+    wordDetails: {
+      forms,
+      literalTranslation: d.literal_translation ?? undefined,
+      alternativeTranslations: d.alternative_translations ?? [],
+      usage: d.comments ?? undefined,
+      usageFrequency: d.usage_frequency ?? undefined,
+      stylisticKind: d.stylistic_kind ?? undefined,
+      languageVariant: d.language_variant ?? undefined,
+      grammaticalAnalysis: d.sentence_grammatical_analysis ?? undefined,
+      verbPrepositionCase: d.verb_preposition_case ?? [],
+      verbNoun: d.verb_noun ?? [],
+      commonPhrases: d.common_phrases ?? [],
+      idioms: d.idioms ?? [],
+    },
+    examplePairs,
+    studyExampleIndex: defaultStudyExampleIndex(contentKind, examplePairs),
+  });
 }
 
-// Imported examples are explicit pairs, never reconstructed from punctuation.
-// Native study uses the first complete pair and retains the rest for editing.
-export function studyFieldsFromDraft(draft: CardDraft) {
-  const pair = draft.examples.find(
-    (example) => example.sample.trim() && example.translation.trim(),
-  );
+export function noteForSave(draft: VocabularyNote) {
   return {
-    ...fieldsFromDraft(draft),
-    sample: pair?.sample ?? draft.examples[0]?.sample ?? "",
-    sampleTranslation:
-      pair?.translation ?? draft.examples[0]?.translation ?? "",
-    examplePairs: draft.examples,
-  };
-}
-
-export function fieldsFromDraft(draft: CardDraft): CardFields {
-  return {
-    original: draft.original,
-    translation: draft.translation,
-    wordForms: draft.wordForms,
-    comments: draft.comments,
-    tags: draft.tags,
-    sample: draft.examples.map((e) => e.sample).join("; "),
-    sampleTranslation: draft.examples.map((e) => e.translation).join("; "),
+    ...draft,
+    wordDetails: {
+      ...draft.wordDetails,
+      forms: draft.wordDetails.forms.filter((form) => form.value.trim()),
+    },
   };
 }

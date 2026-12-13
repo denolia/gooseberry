@@ -85,6 +85,30 @@ export const VocabularyNoteSchema = z
   );
 export type VocabularyNote = z.infer<typeof VocabularyNoteSchema>;
 
+// Read just the editable content from a row that also has ownership,
+// scheduling or import metadata.
+export function noteContent({
+  contentKind,
+  original,
+  translation,
+  wordDetails,
+  tags,
+  comments,
+  examplePairs,
+  studyExampleIndex,
+}: VocabularyNote): VocabularyNote {
+  return {
+    contentKind,
+    original,
+    translation,
+    wordDetails,
+    tags,
+    comments,
+    examplePairs,
+    studyExampleIndex,
+  };
+}
+
 export const NewVocabularyNoteSchema = VocabularyNoteSchema.safeExtend({
   original: headword.trim().min(1),
   translation: headword.trim().min(1),

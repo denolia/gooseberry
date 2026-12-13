@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareConversion } from "../migrations/0018_study_card_content/convert.mjs";
+import { TranslationResponseSchema } from "../src/app/utils/translationSchema.ts";
 import { migrate } from "../migrations/0018_study_card_content/migrate.mjs";
 import { createPostgresFixture } from "./helpers/postgres.mjs";
 
@@ -58,7 +59,7 @@ const item = {
 };
 
 async function database(t) {
-  const fixture = await createPostgresFixture();
+  const fixture = await createPostgresFixture({}, { beforeStudyContent: true });
   t.after(() => fixture.close());
   return fixture.client;
 }
@@ -178,7 +179,10 @@ test("preview is read-only and migration preserves note identities and schedulin
   const [converted] = await rows(
     "SELECT response_json FROM translation_history WHERE input_text = 'olla'",
   );
-  assert.deepEqual(converted.response_json.example_usage, word.example_pairs);
+  assert.deepEqual(
+    TranslationResponseSchema.parse(converted.response_json).example_usage,
+    word.example_pairs,
+  );
   assert.equal(sentence.content_kind, "sentence");
   assert.equal(sentence.study_example_index, null);
   assert.deepEqual(

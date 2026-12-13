@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 13 December 2026 · Steps 1–2 complete locally**
+**Last updated 13 December 2026 · Step 3 in progress**
 
 ## Resume here
 
-**Next task** — [3.1](#3-storage-and-exercises). Update Drizzle and the note write paths. Use the migrated PGlite schema for their tests. Only isolated, in-memory databases have been migrated. The running app still requires the old columns.
+**Next task** — [3.3](#3-storage-and-exercises). Finish the import and enrichment paths. Only in-memory databases have been migrated. Keep the application changes together for release.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | [1. Note model](#1-note-model) | Done | — | One validated format covers all three kinds and example choices. |
 | [2. Migration](#2-migration) | Done locally | 1 | Existing content converts safely in an isolated database. |
-| [3. Storage and exercises](#3-storage-and-exercises) | Ready | 1–2 | Saves, imports, queues and counts enforce the same rules. |
+| [3. Storage and exercises](#3-storage-and-exercises) | In progress | 1–2 | Saves, imports, queues and counts enforce the same rules. |
 | [4. Capture and editing](#4-capture-and-editing) | Planned | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
@@ -68,19 +68,19 @@ For the step 8 rehearsal, set `STUDY_MIGRATION_DATABASE_URL` to a disposable Neo
 2. Run `node migrations/0018_study_card_content/migrate.mjs --apply`. The runner checks the source again, converts in one transaction and reports the number of added exercise identities. Invalid rows block the entire change. A SQL failure rolls it back.
 3. Check the counts and original progress as described in steps 8–9. After a successful commit, rollback requires the backup and matching application version. Measure peak memory as well as time on the copy because the runner indexes the original history in memory.
 
-When switching the application in steps 3–4, include 0018 in the default fresh test fixture and keep the migration tests starting at 0017. Match the converted history contract in the translation schema. It uses `content_kind`, a separate part of speech in `type`, ordered verb forms and `{ sample, translation, colloquial? }` examples.
+The default test fixture applies 0018. Migration tests start at 0017. The translated history format uses `content_kind`, a separate part of speech in `type`, ordered verb forms and `{ sample, translation, colloquial? }` examples.
 
 ### 3. Storage and exercises
 
-- [ ] **3.1** Update [Drizzle](../src/db/schema.ts), the [items API](../src/app/api/word-sets/[id]/items/route.ts) and [note repository](../src/db/wordSetRepo.ts). Validate ownership and language pairs, normalizing names to codes. Require `contentRevision` on edits. Return the saved note and revision on create, duplicate and update. Preserve unchanged field origins.
-- [ ] **3.2** Find direct-save duplicates within the owned set in PostgreSQL. Compare editable text, kind and JSONB values including colloquial wording. Ignore the selection index when matching and return the existing choice. Keep the history ID check for bulk adds. Start appends at `COALESCE(MAX(position), -1) + 1` so neither path loads the whole set.
+- [x] **3.1** Update [Drizzle](../src/db/schema.ts), the [items API](../src/app/api/word-sets/[id]/items/route.ts) and [note repository](../src/db/wordSetRepo.ts). Validate ownership and language pairs, normalizing names to codes. Require `contentRevision` on edits. Return the saved note and revision on create, duplicate and update. Preserve unchanged field origins.
+- [x] **3.2** Find direct-save duplicates within the owned set in PostgreSQL. Compare editable text, kind and JSONB values including colloquial wording. Ignore the selection index when matching and return the existing choice. Keep the history ID check for bulk adds. Start appends at `COALESCE(MAX(position), -1) + 1` so neither path loads the whole set.
 - [ ] **3.3** Use the shared format for [import mapping](../src/lib/anki/import/mapping.ts), [import commit](../src/db/ankiImportRepo.ts) and [enrichment](../src/db/enrichmentRepo.ts). Retain unmatched text. Fill only the requested missing fields after review. Keep unrelated partial examples separate and respect **No example**.
 - [ ] **3.4** Create allowed exercises atomically on insert or kind change, reusing existing IDs. Apply the same rules to [SQL eligibility](../src/db/studyCardRepo.ts), [statistics](../src/db/reviewStatsRepo.ts), [queues and grading](../src/db/reviewRepo.ts). Remove `ensureStudyCards` from reads after the backfill. Keep FSRS projection repair.
 - [ ] **3.5 Verify** — A new sentence has two identities. A migrated sentence with five retains all history and only two are counted and served. Repeated reads create none. Verify kind changes, duplicate saves, changed colloquial text and stale revisions in isolated database tests.
 
 ### 4. Capture and editing
 
-- [ ] **4.1** Update the [translation schema](../src/app/utils/translationSchema.ts) and [prompt](../src/app/api/translate/getTranslationPrompt.ts) to request an explicit kind and generate the final example fields directly. For Finnish use `sample` for standard wording and `colloquial` for spoken wording. Request phrase examples only when useful.
+- [x] **4.1** Update the [translation schema](../src/app/utils/translationSchema.ts) and [prompt](../src/app/api/translate/getTranslationPrompt.ts) to request an explicit kind and generate the final example fields directly. For Finnish use `sample` for standard wording and `colloquial` for spoken wording. Request phrase examples only when useful.
 - [ ] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
 - [ ] **4.3** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Enable Save for selection-only edits. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
 - [ ] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
@@ -198,6 +198,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 3.1–3.2, 4.1 | Moved duplicate checks, positions and exercise creation into the note write transaction. Added ownership, normalized language and revision checks. Brought the translation schema forward so bulk saves can read migrated history. | Repository, API, migration and translation tests passed. Verified direct and bulk saves, wrong-owner requests, mismatched languages, stale writes and retained selections. |
 | 2026-12-13 | 2.3 revision | Simplified the selection constraint to bounds only. Keeping a complete selection on a sentence is harmless because its exercise rules ignore it. | Migration, draft and template tests cover the separate responsibilities. |
 | 2026-12-13 | 2.1–2.4 | Added the read-only preview and transactional conversion. The mixed fixture added 17 identities and kept the suspended exercise, review and FSRS state. The original formatter and converter recovered both *impetus* examples and selected the first. | All 634 tests passed, including 7 migration tests covering rollback, invalid rows and a fresh database. Type checking, translation checks and lint on changed files passed. Rehearsal on a copy and backup restore remain in step 8. |
 | 2026-12-13 | 2.2 (conversion rules) | Implemented conversion of saved notes, history and staged content. Matched both Finnish save formats. Preserved edits and flagged ambiguous text for review. | 4 synthetic [conversion tests](../tests/studyCardMigration.test.mjs) passed. SQL, preview and database checks remain open. |

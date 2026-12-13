@@ -197,6 +197,15 @@ export function convertHistory(row) {
     ? raw.type
     : "word";
   const details = {
+    article: null,
+    plural: null,
+    genitive: null,
+    literal_translation: null,
+    alternative_translations: null,
+    usage_frequency: null,
+    stylistic_kind: null,
+    sentence_grammatical_analysis: null,
+    comments: null,
     ...d,
     verb_forms: d.verb_forms ?? null,
     common_phrases: convertPairs(d.common_phrases ?? [], finnish),

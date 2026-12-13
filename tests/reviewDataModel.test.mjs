@@ -1,12 +1,11 @@
-import { messageErrors } from "./helpers/i18n.mjs";
+import { createPostgresFixture } from "./helpers/postgres.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import ts from "@typescript/typescript6";
+
 import {
   FsrsCardState,
   isReviewMode,
-  NATIVE_STUDY_CARD_TEMPLATE,
   ReviewMode,
   ReviewRating,
   ReviewRatingSchema,
@@ -59,93 +58,93 @@ test("the review migration backfills stable native card identities", () => {
   );
 });
 
-test("adding content creates all stable study identities in the same transaction", async () => {
-  const operations = [];
-  const batchedQueries = [];
-  const tables = {
-    wordSet: { name: "wordSet" },
-    wordSetItem: { name: "wordSetItem", id: "wordSetItem.id" },
-    studyCard: { name: "studyCard" },
+test("structured saves deduplicate in the owned set, preserve selection and reuse exercise identities", async (t) => {
+  const fixture = await createPostgresFixture();
+  t.after(() => fixture.close());
+  const { client, load } = fixture;
+  const repo = load("@/db/wordSetRepo");
+  const userId = (
+    await client.query(
+      "INSERT INTO app_user(provider,provider_user_id) VALUES ('test','user') RETURNING id",
+    )
+  ).rows[0].id;
+  const set = await repo.createWordSet({
+    userId,
+    name: "Finnish",
+    sourceLang: "fi",
+    targetLang: "en",
+  });
+  const note = {
+    contentKind: "sentence",
+    original: "Minä olen.",
+    translation: "I am.",
+    wordDetails: { forms: [{ value: "olen" }] },
+    examplePairs: [
+      {
+        sample: "Minä olen täällä.",
+        translation: "I'm here.",
+        colloquial: "Mä oon täällä.",
+      },
+    ],
+    studyExampleIndex: 0,
+    tags: "",
+    comments: "",
   };
-  const db = {
-    insert(table) {
-      return {
-        values(values) {
-          operations.push({ table: table.name, values });
-          if (table === tables.wordSetItem) {
-            return {
-              returning: () => ({ kind: "insert-items" }),
-            };
-          }
-          return { kind: "insert-cards" };
-        },
-      };
-    },
-    async batch(queries) {
-      batchedQueries.push(...queries);
-      return [[{ id: "item-1" }], undefined];
-    },
-  };
-  const code = ts.transpileModule(
-    readFileSync(new URL("../src/db/wordSetRepo.ts", import.meta.url), "utf8"),
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    },
-  ).outputText;
-  const exports = {};
-  new Function("require", "exports", code)((name) => {
-    if (name === "@/i18n/errors") return messageErrors;
-    const expression = () => ({});
-    const mocks = {
-      "@/db/drizzle": {
-        getDb: () => db,
-      },
-      "@/db/schema": tables,
-      "@/lib/review/templates": { STUDY_CARD_TEMPLATE_KEYS },
-      "drizzle-orm": {
-        and: expression,
-        desc: expression,
-        eq: expression,
-        inArray: expression,
-      },
-    };
-    if (!(name in mocks)) throw new Error(`Unexpected dependency ${name}`);
-    return mocks[name];
-  }, exports);
-
-  const inserted = await exports.addItemsToWordSet("set-1", [
-    {
-      ankiNoteGuid: "note-1",
-      original: "Hallo",
-      translation: "Hello",
-      position: 0,
-    },
-  ]);
-
-  assert.deepEqual(inserted, [{ id: "item-1" }]);
-  assert.deepEqual(batchedQueries, [
-    { kind: "insert-items" },
-    { kind: "insert-cards" },
-  ]);
-  assert.equal(operations[0].table, "wordSetItem");
-  assert.equal(operations[1].table, "studyCard");
-  assert.equal(
-    operations[1].values[0].wordSetItemId,
-    operations[0].values[0].id,
-  );
-  assert.equal(operations[1].values[0].templateKey, NATIVE_STUDY_CARD_TEMPLATE);
+  const entry = (note) => ({ note, ankiNoteGuid: crypto.randomUUID() });
+  const save = async (note) =>
+    (await repo.addItemsToWordSet(set, [entry(note)]))[0];
+  const cards = async (id) =>
+    (
+      await client.query(
+        "SELECT id, template_key FROM study_card WHERE word_set_item_id=$1 ORDER BY template_key",
+        [id],
+      )
+    ).rows;
   assert.deepEqual(
-    operations[1].values.map((value) => value.templateKey),
-    [...STUDY_CARD_TEMPLATE_KEYS],
+    await repo.addItemsToWordSet({ ...set, userId: crypto.randomUUID() }, [
+      entry(note),
+    ]),
+    [],
   );
-  assert(
-    operations[1].values.every(
-      (value) => value.wordSetItemId === operations[0].values[0].id,
-    ),
+  const first = await save(note);
+  assert.equal(first.contentRevision, 0);
+  assert.equal(first.inserted, true);
+  const original = await cards(first.id);
+  assert.deepEqual(
+    original.map((c) => c.template_key),
+    ["production", "recognition"],
   );
+  const duplicate = await save({ ...note, studyExampleIndex: null });
+  assert.deepEqual(duplicate, { ...first, inserted: false });
+  await client.query("UPDATE word_set_item SET position=12 WHERE id=$1", [
+    first.id,
+  ]);
+  const changed = await save({
+    ...note,
+    examplePairs: [{ ...note.examplePairs[0], colloquial: "Mä oon tääl." }],
+  });
+  assert.notEqual(changed.id, first.id);
+  const sourceTranslationId = crypto.randomUUID();
+  const bulk = [{ ...entry(note), sourceTranslationId }];
+  await repo.addItemsToWordSet(set, bulk);
+  assert.equal((await repo.addItemsToWordSet(set, bulk))[0].inserted, false);
+  assert.deepEqual(
+    (await repo.getWordSetItems(set.id)).map((i) => i.position),
+    [12, 13, 14],
+  );
+  const word = { ...note, contentKind: "word", studyExampleIndex: null };
+  const saved = await repo.updateWordSetItem(set, first.id, 0, word);
+  assert.equal(saved.contentRevision, 1);
+  assert.equal(saved.studyExampleIndex, null);
+  assert.equal(await repo.updateWordSetItem(set, first.id, 0, note), null);
+  const all = await cards(first.id);
+  assert.equal(all.length, 5);
+  assert.deepEqual(
+    all.filter((c) => original.some((o) => o.id === c.id)),
+    original,
+  );
+  await repo.updateWordSetItem(set, first.id, 1, note);
+  assert.deepEqual(await cards(first.id), all);
 });
 
 test("the multi-exercise backfill preserves existing identities and schedules", () => {
