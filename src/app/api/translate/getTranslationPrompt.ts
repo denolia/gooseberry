@@ -2,7 +2,6 @@ import {
   SourceLanguage,
   SourceLanguages,
   TargetLanguage,
-  TargetLanguages,
 } from "@/components/ui/Languages";
 
 function getBasePrompt(
@@ -29,13 +28,11 @@ MANDATORY LANGUAGE CONTRACT:
 
 2. For single words or phrases:
    - Provide the most important translation and at most two alternatives with nuances.
-   - Include idiomatic uses and common collocations only when central to the term.
-   - Mark frequency if it is rare word (❌).
-   - Keep comments to one short learner-relevant note.
-
-3. Example sentences:
-   - Provide at most three example_usage items.
-   - Provide nested examples in details only when they add information not covered by example_usage.
+   - Give two natural example_usage pairs in distinct contexts, each with a faithful translation. Use a third only for a distinct common sense. Follow the specific Finnish register rules for Finnish examples.
+   - In details.common_phrases give one or two established collocations or reusable grammatical patterns with translations. Show typical complements and prepositions with placeholders where useful. Use null only if there is no natural pattern. Include idioms only when established.
+   - Set details.usage_frequency (✅ common, ⚠️ less common or specialized, ❌ rare) and details.stylistic_kind when you can judge them reliably.
+   - In details.comments, give two concise learner notes explaining where the expression is used and a nuance, contrast, or typical mistake. Do not repeat the translation.
+   - For English verbs include "to" in the infinitive when appropriate.
 
 Before returning the JSON, inspect every explanatory field. If any explanation or comment is written in ${sourceLanguage}, rewrite it in ${targetLanguage}.`;
 }

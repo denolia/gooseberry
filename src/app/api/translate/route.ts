@@ -174,7 +174,7 @@ export async function POST(request: Request) {
               inputText: text,
               responseJson: validatedData,
               model: translationModel,
-              promptVersion: "v2",
+              promptVersion: "v3",
             });
           } catch (error) {
             console.error("Failed to save translation to DB:", {
