@@ -4,7 +4,7 @@
 
 ## Resume here
 
-**Next task** — [4.3b](#4-capture-and-editing). Finish conflict recovery, prompt stale clients to refresh and share the library save flow with study. Then verify all capture paths in 4.4. Only isolated, in-memory databases have been migrated. The structured app and migration 0018 must be released together.
+**Next task** — [4.3b](#4-capture-and-editing). Share the note editor and conflict recovery, then verify capture paths in 4.4. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
 
 **Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
 
@@ -199,6 +199,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-13 | 4.3b (API) | Added an owner-checked single-note reload with the current revision, a distinct conflict message and a refresh prompt for outdated saves. | Note API test, typecheck and translations passed. |
 | 2026-12-13 | 3.5, 4.2 and part of 4.3 | Translate, Reader and bulk saves now use one note mapper. Editors retain the opening revision, support kind correction, colloquial text and selection-only changes, and hide selection on sentences. Both export paths now read the structured fields. | All 633 tests in the full run passed. Additional focused tests passed for selection-only edits and recall resumption. Type checking, 1,079 translations and changed-file lint passed. Interactive verification and the APKG sentence marker remain open. |
 | 2026-12-13 | 3.4 | Queues, activation, grading and statistics use the same kind and availability rules. An unavailable typing exercise can no longer hide a due sentence direction. Reads only repair FSRS projections. | 47 exposure tests and 11 query tests passed. Disabling recall blocked grading and switching examples restored the same exercise ID and schedule. |
 | 2026-12-13 | 3.3 | Anki stages structured notes and creates their exercises atomically. Enrichment keeps unrelated partial examples separate and leaves the study selection unchanged. | 52 import and CSV tests and 19 enrichment tests passed. |

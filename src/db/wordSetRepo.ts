@@ -5,6 +5,7 @@ import { wordSet, wordSetItem } from "@/db/schema";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { insertStudyCards } from "@/db/writeStudyCards";
 import {
+  noteContent,
   VocabularyNoteSchema,
   NewVocabularyNoteSchema,
   type VocabularyNote,
@@ -173,6 +174,33 @@ export async function getWordSetItem(itemId: string) {
     .limit(1);
 
   return item ?? null;
+}
+
+export async function getEditableWordSetItem(
+  userId: string,
+  wordSetId: string,
+  itemId: string,
+) {
+  const [row] = await getDb()
+    .select({ item: wordSetItem })
+    .from(wordSetItem)
+    .innerJoin(wordSet, eq(wordSet.id, wordSetItem.wordSetId))
+    .where(
+      and(
+        eq(wordSet.userId, userId),
+        eq(wordSet.id, wordSetId),
+        eq(wordSetItem.id, itemId),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const { item } = row;
+  return {
+    ...noteContent(item),
+    id: item.id,
+    contentRevision: item.contentRevision,
+    allowIncomplete: item.sourceNoteKey !== null,
+  };
 }
 
 export async function updateWordSetItem(

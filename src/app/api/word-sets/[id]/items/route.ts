@@ -5,7 +5,7 @@ import {
   deleteWordSetItem,
   getWordSet,
   getWordSetItems,
-  getWordSetItem,
+  getEditableWordSetItem,
   updateWordSetItem,
 } from "@/db/wordSetRepo";
 import { getTranslationsByIds } from "@/db/translationRepo";
@@ -37,6 +37,14 @@ function sameLanguages(a: LanguagePair, b: LanguagePair) {
     code(a.targetLang) === code(b.targetLang)
   );
 }
+// Use a message that already exists in clients open during the migration.
+function refreshRequired() {
+  return NextResponse.json(
+    { errorCode: "errors.thisWordChangedRefreshBeforeSaving" },
+    { status: 400 },
+  );
+}
+
 const AddItemsSchema = z.object({
   translationHistoryIds: z.array(z.string().uuid()),
 });
@@ -136,6 +144,12 @@ export async function POST(
         { status: 400 },
       );
     if (body && typeof body === "object" && "card" in body) {
+      if (
+        body.card &&
+        typeof body.card === "object" &&
+        !("contentKind" in body.card)
+      )
+        return refreshRequired();
       const input = z
         .object({
           card: NewVocabularyNoteSchema,
@@ -246,15 +260,21 @@ export async function PATCH(
       );
     }
 
+    if (!("contentKind" in updates) || !("contentRevision" in updates))
+      return refreshRequired();
     const { contentRevision, ...validated } = UpdateItemSchema.parse(updates);
-    const existingItem = await getWordSetItem(itemId);
-    if (!existingItem || existingItem.wordSetId !== id)
+    const existingItem = await getEditableWordSetItem(
+      session.user.id,
+      id,
+      itemId,
+    );
+    if (!existingItem)
       return NextResponse.json(
         { errorCode: "errors.itemNotFound" },
         { status: 404 },
       );
     if (
-      !existingItem.sourceNoteKey &&
+      !existingItem.allowIncomplete &&
       (!validated.original.trim() || !validated.translation.trim())
     )
       return NextResponse.json(
@@ -271,7 +291,7 @@ export async function PATCH(
 
     if (!updatedItem) {
       return NextResponse.json(
-        { errorCode: "errors.thisWordChangedRefreshBeforeSaving" },
+        { errorCode: "errors.cardEditConflict" },
         { status: 409 },
       );
     }

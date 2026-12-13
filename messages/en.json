@@ -770,6 +770,7 @@
     "itemidIsRequired": "itemId is required",
     "itemNotFound": "Item not found",
     "sourceWordAndTranslationAreRequired": "Source word and translation are required.",
+    "cardEditConflict": "This card changed elsewhere. Your edits are still here. Reloading will replace them with the saved version.",
     "thisWordChangedRefreshBeforeSaving": "This word changed. Refresh before saving.",
     "failedToUpdateItem": "Failed to update item",
     "failedToDeleteItem": "Failed to delete item",

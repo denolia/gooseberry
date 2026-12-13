@@ -770,6 +770,7 @@
     "itemidIsRequired": "Требуется идентификатор элемента",
     "itemNotFound": "Элемент не найден",
     "sourceWordAndTranslationAreRequired": "Необходимы исходное слово и перевод.",
+    "cardEditConflict": "Карточка была изменена в другом месте. Ваши правки остались в редакторе. При загрузке сохранённой версии они будут заменены.",
     "thisWordChangedRefreshBeforeSaving": "Слово изменилось. Обновите его перед сохранением.",
     "failedToUpdateItem": "Не удалось обновить элемент",
     "failedToDeleteItem": "Не удалось удалить элемент",

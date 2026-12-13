@@ -25,6 +25,11 @@ test("note API scopes writes and history by owner and language, returning saved 
     targetLang: "en",
   });
   const route = load("@/app/api/word-sets/[id]/items/route");
+  const single = load("@/app/api/word-sets/[id]/items/[itemId]/route");
+  const read = (itemId, id = set.id) =>
+    single.GET(new Request("http://localhost/items/" + itemId), {
+      params: Promise.resolve({ id, itemId }),
+    });
   const send = (method, body) =>
     route[method](
       new Request("http://localhost/items", {
@@ -56,16 +61,42 @@ test("note API scopes writes and history by owner and language, returning saved 
     (await send("POST", { ...input, targetLang: "Russian" })).status,
     400,
   );
+  const stale = await send("POST", {
+    ...input,
+    card: { original: "olla", translation: "be" },
+  });
+  assert.equal(stale.status, 400);
+  assert.equal(
+    (await stale.json()).errorCode,
+    "errors.thisWordChangedRefreshBeforeSaving",
+  );
   const created = await (await send("POST", input)).json();
   assert.equal(created.item.contentRevision, 0);
   assert.deepEqual(created.item.examplePairs, [pair]);
   const update = { ...card, itemId: created.item.id, studyExampleIndex: null };
-  assert.equal((await send("PATCH", update)).status, 400);
+  const oldClient = await send("PATCH", update);
+  assert.equal(oldClient.status, 400);
+  assert.equal(
+    (await oldClient.json()).errorCode,
+    "errors.thisWordChangedRefreshBeforeSaving",
+  );
   const revised = { ...update, contentRevision: 0 };
   const changed = await (await send("PATCH", revised)).json();
   assert.equal(changed.item.contentRevision, 1);
   assert.equal(changed.item.studyExampleIndex, null);
-  assert.equal((await send("PATCH", revised)).status, 409);
+  const conflict = await send("PATCH", revised);
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).errorCode, "errors.cardEditConflict");
+  const latest = await read(created.item.id);
+  assert.match(latest.headers.get("Cache-Control"), /no-store/);
+  assert.deepEqual((await latest.json()).item, {
+    ...changed.item,
+    allowIncomplete: false,
+  });
+  assert.equal((await read(created.item.id, crypto.randomUUID())).status, 404);
+  userId = other;
+  assert.equal((await read(created.item.id)).status, 404);
+  userId = owner;
   const duplicate = await (await send("POST", input)).json();
   assert.equal(duplicate.skippedCount, 1);
   assert.deepEqual(duplicate.item, changed.item);
