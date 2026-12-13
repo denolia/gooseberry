@@ -1,0 +1,189 @@
+# Study cards for words, phrases and sentences
+
+**Last updated 13 December 2026 · Planning complete · Implementation has not started**
+
+## Resume here
+
+**Next task** — [1.1](#1-note-model). Define the saved note and example types. Start with the selection rules in [Study rules](#study-rules) and the [storage table](#storage). Work locally. No migration has run.
+
+**Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
+
+| Step | Status | Depends on | Finish when |
+| --- | --- | --- | --- |
+| [1. Note model](#1-note-model) | Ready | — | One validated format covers all three kinds and example choices. |
+| [2. Migration](#2-migration) | Planned | 1 | Existing content converts safely in an isolated database. |
+| [3. Storage and exercises](#3-storage-and-exercises) | Planned | 1–2 | Saves, imports, queues and counts enforce the same rules. |
+| [4. Capture and editing](#4-capture-and-editing) | Planned | 3 | Translate, Reader and the library save the same content. |
+| [5. Study display](#5-study-display) | Planned | 3 | Each exercise shows the right content and details. |
+| [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
+| [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
+| [8. Release checks](#8-release-checks) | Planned | 1–7 | Checks pass and the migration and rollback have been rehearsed. |
+| [9. Live rollout](#9-live-rollout) | Planned | 8 | Data and study behavior are verified after the switch. |
+
+### How to keep this plan current
+
+- Start at **Next task**. Mark the step **In progress** and check off individual tasks as they land. Mark it **Done** only when its checks pass. If blocked, record what would unblock it.
+- At the end of each session, update the date, status, next task and blockers above. Add one row to the [work log](#work-log) with the actual result, checks run and any unfinished work.
+- When a decision changes, update the relevant rule and checklist together. Record the reason in the log so the next session has one current answer.
+
+## Study rules
+
+A **note** is the saved word, phrase or sentence. An **exercise** has its own schedule and review history. Edits change the note in place. Keep the existing exercise identities and schedules, even when an exercise becomes unavailable.
+
+| Note | Exercises | Visible after reveal |
+| --- | --- | --- |
+| Sentence | Exactly two, source → target and target → source | Source and translation |
+| Phrase | Both directions, typing and optional example recall | Phrase, translation and optional example |
+| Word | Both directions, typing, forms when available and optional example recall | Word, translation, available forms and optional example |
+
+- Show only the prompt until reveal. Sentence cards never show examples or grammar. Phrases never show grammar or forms. These limits include **More details**.
+- Keep every example in the translation result and editor. Three or more work the same way as two. For a new word or phrase, default to the first complete example. A complete example has a nonblank source and translation.
+- Words and phrases share **Use for study**, with one radio choice per complete example plus **No example**. Hide the selector for sentences. **No example** hides the example and pauses only example recall. Keep that choice through editing, enrichment and reloads. Selecting an example again resumes its previous exercise and schedule.
+- Preserve the selection when other examples move or disappear. If the selected example is deleted or becomes incomplete, preview the first remaining complete example before saving. If none remain, select **No example**. Keep partial text editable.
+- In **Example recall**, prompt with the translation and reveal the source sentence and optional colloquial wording together. They share one rating. In **Word forms**, the forms are the answer. Show each piece once.
+
+## Implementation checklist
+
+### 1. Note model
+
+- [ ] **1.1** Define the shared schema under `src/lib/vocabulary/` using the [storage table](#storage). Extend the existing example type with optional `colloquial`. Store structured data and plain text only. Keep HTML in the UI.
+- [ ] **1.2** Implement the selection rules once. Distinguish the default applied on creation from a saved `null`. Reject negative, out-of-range and incomplete selections. Save the list and selection together.
+- [ ] **1.3** Add allowed note kinds to the [template registry](../src/lib/review/templates.ts). Distinguish exercises allowed by kind from those currently usable with the available fields. Retain the existing introduction order and scheduling rules.
+- [ ] **1.4 Verify** — Cover selection, deletion, disabled examples, incomplete pairs, punctuation and the three exercise sets in [draft](../tests/cardDraft.test.mjs) and [template](../tests/studyCardTemplates.test.mjs) tests.
+
+### 2. Migration
+
+- [ ] **2.1** Prepare ordered SQL changes in [migrations](../migrations) and a one-time conversion script. Add the new fields first. Keep the old fields available until conversion and validation finish. Record the exact commands for rehearsal and rollout here when they exist.
+- [ ] **2.2** Implement the [conversion rules](#conversion-rules). Provide a read-only preview that reports counts, uncertain kinds, ambiguous examples and invalid rows. Keep all old-format parsing inside the migration.
+- [ ] **2.3** Backfill missing allowed exercise identities once. Validate every converted row, enforce the new constraints, keep `example_pairs` and retire the flat `sample`, `sample_translation` and `word_forms` columns.
+- [ ] **2.4 Verify** — In [PGlite](../tests/helpers/postgres.mjs), seed a pre-migration database with edited notes, ambiguous punctuation, incomplete imports, Finnish history and reviews. Run the conversion between the SQL steps. Compare IDs, preserved text and progress with the original fixture. Also check a fresh database.
+
+### 3. Storage and exercises
+
+- [ ] **3.1** Update [Drizzle](../src/db/schema.ts), the [items API](../src/app/api/word-sets/[id]/items/route.ts) and [note repository](../src/db/wordSetRepo.ts). Validate ownership and language pairs, normalizing names to codes. Require `contentRevision` on edits. Return the saved note and revision on create, duplicate and update. Preserve unchanged field origins.
+- [ ] **3.2** Find direct-save duplicates within the owned set in PostgreSQL. Compare editable text, kind and JSONB values including colloquial wording. Ignore the selection index when matching and return the existing choice. Keep the history ID check for bulk adds. Start appends at `COALESCE(MAX(position), -1) + 1` so neither path loads the whole set.
+- [ ] **3.3** Use the shared format for [import mapping](../src/lib/anki/import/mapping.ts), [import commit](../src/db/ankiImportRepo.ts) and [enrichment](../src/db/enrichmentRepo.ts). Retain unmatched text. Fill only the requested missing fields after review. Keep unrelated partial examples separate and respect **No example**.
+- [ ] **3.4** Create allowed exercises atomically on insert or kind change, reusing existing IDs. Apply the same rules to [SQL eligibility](../src/db/studyCardRepo.ts), [statistics](../src/db/reviewStatsRepo.ts), [queues and grading](../src/db/reviewRepo.ts). Remove `ensureStudyCards` from reads after the backfill. Keep FSRS projection repair.
+- [ ] **3.5 Verify** — A new sentence has two identities. A migrated sentence with five retains all history and only two are counted and served. Repeated reads create none. Verify kind changes, duplicate saves, changed colloquial text and stale revisions in isolated database tests.
+
+### 4. Capture and editing
+
+- [ ] **4.1** Update the [translation schema](../src/app/utils/translationSchema.ts) and [prompt](../src/app/api/translate/getTranslationPrompt.ts) to request an explicit kind and generate the final example fields directly. For Finnish use `sample` for standard wording and `colloquial` for spoken wording. Request phrase examples only when useful.
+- [ ] **4.2** Use one translation-to-note function for [Translate](../src/components/anki/TranslationCard.tsx), [Reader](../src/components/analyzer/TextAnalyzer.tsx) and bulk saves. Pass validated examples unchanged through the [stream and history](../src/app/api/translate/route.ts) and [translation display](../src/components/ui/StructuredResponseDisplay.tsx). Remove Finnish flattening, field renaming and competing [draft serializers](../src/app/utils/cardDraft.ts). Keep [Anki formatting](../src/app/utils/ankiMapper.ts) at export.
+- [ ] **4.3** Extend [CardEditor](../src/components/anki/CardEditor.tsx) with kind correction, selection and optional colloquial text. Share the [library save flow](../src/components/anki/WordSetManager.tsx) with study. Enable Save for selection-only edits. Keep the draft on conflict and offer to reload. Prompt stale clients to refresh.
+- [ ] **4.4 Verify** — Save the same [Finnish example](#reference-cards) through each path. Check one translation, preserved wording, and selection after reopening. For words and phrases, turn recall off and on and verify the same exercise ID, history and schedule.
+
+### 5. Study display
+
+- [ ] **5.1** Include the selected example, applicable forms and permitted details on study cards returned by queue, activation and Undo. Omit unselected examples and editor-only fields. In the [queue response](../src/lib/review/routes.ts) keep `cards`, timing, scope and filter metadata. Remove the duplicate `card` copy of `cards[0]`. Activation and Undo still return a single `card`.
+- [ ] **5.2** Extract the answer display from [ReviewSession](../src/components/review/ReviewSession.tsx). Match the [reference cards](#reference-cards). Keep audio, typed-answer feedback and the fixed rating bar. Leave scheduling and exposure in the session.
+- [ ] **5.3** Add native `<details>` with **More details** in `<summary>`. Render only after reveal when relevant data exists. Start closed on every exercise. Use the existing response so opening it is immediate. Follow the [layout notes](#layout-notes).
+- [ ] **5.4 Verify** — Update the [queue test](../tests/reviewRoute.test.mjs). Check each kind with short and long text. Confirm the disclosure makes no request, resets on advance and never exposes grammar or examples excluded by the study rules.
+
+### 6. Editing during study
+
+- [ ] **6.1** Add **⋮ → Edit card** and **Undo last answer**. Keep End session separate, the Undo shortcut, completion-screen Undo and failed-undo retry. On Edit, fetch one owned note with its revision and open the shared editor in a dialog. Opening it before reveal lets the learner see the answer.
+- [ ] **6.2** Pause study shortcuts while the menu or dialog is open. Preserve text undo, restore focus and localize controls and labels in [English](../messages/en.json) and [Russian](../messages/ru.json). Cancel returns to the same prompt, typed draft and reveal state.
+- [ ] **6.3** On save, replace content for the visible and buffered exercises by note ID. A normal [queue merge](../src/lib/review/queue.ts) keeps stale copies. Ignore stale refills, refresh readiness and refill under the same scope and filter. Keep presentation ID, typed input, reveal state, pending grades and Undo history. Reset [cached audio](../src/components/ui/SourceAudioButton.tsx) if the headword changes.
+- [ ] **6.4** Let pending grades for this note settle before disabling an exercise. Drop unavailable exercises and advance without grading if the current one disappears. Undo reverses a grade only. Preserve ownership and conflict checks and return `resumable: false` if the exercise is no longer available. Never restore old note text.
+- [ ] **6.5 Verify** — In [session](../tests/reviewSession.test.mjs) and [Undo](../tests/studyUndo.test.mjs) tests, cover save and cancel with a draft, a late refill, switching examples, disabling active recall and Undo after editing. Editing alone must never record a grade.
+
+### 7. Anki export
+
+- [ ] **7.1** Share one mapping across both download routes. Export source, translation, applicable forms and the selected example. Put `sample` and optional `colloquial` on separate lines in Sample, with a single Sample Translation. Keep [CSV](../src/lib/anki/csvExporter.ts) columns compatible.
+- [ ] **7.2** In [APKG](../src/lib/anki/apkgExporter.ts), suppress typing for sentences with an appended hidden sentence marker. Preserve field positions, template ordinals, GUIDs, tags and optional audio. Keep free text in Comments and hide it on default card faces.
+- [ ] **7.3 Verify** — Inspect generated cards and CSV for matching selections, including **No example**. Expect two cards for a sentence, three or four for a complete phrase and five for a word with all fields and an example selected.
+
+### 8. Release checks
+
+- [ ] **8.1** Run `pnpm test`, `pnpm typecheck`, `pnpm translations:check`, `pnpm lint` and `pnpm build`. Record results and failures in the work log. Follow [AGENTS.md](../AGENTS.md) for focused behavior tests and minimal localization coverage.
+- [ ] **8.2** Walk through the [reference cards](#reference-cards) on mobile and desktop, in light and dark themes. Check keyboard navigation, long answers, the fixed controls and the disclosure. Switch the selected example, reload, disable it and re-enable it.
+- [ ] **8.3** Rehearse the full migration and rollback on a copy. Measure duration, report uncertain cases, and verify converted notes can be opened, edited, studied and exported. Record the commands, results and expected maintenance window. Resolve validation failures before rollout.
+- [ ] **8.4** Update the [capture](anki-ux.md), [review](native-review-architecture.md), [import](anki-import.md) and [Undo](study-undo.md) docs to describe shipped behavior.
+
+### 9. Live rollout
+
+Keep this separate from local implementation and rehearsal. The release uses a single changeover. The running app reads and writes only the new format.
+
+- [ ] **9.1** Pause writes, including translation and import jobs. Take a restorable backup and retain the matching application release.
+- [ ] **9.2** Run the rehearsed migration in order. Compare note counts, existing exercise IDs, export GUIDs, review events, FSRS schedules, imported progress, activity and exposure against the backup. Account for newly backfilled identities separately.
+- [ ] **9.3** Deploy and smoke-test before reopening writes. If validation or smoke checks fail, restore the matching database and application release while writes remain paused. Record the outcome and update the status above.
+
+## Storage
+
+| Storage on [word_set_item](../src/db/schema.ts) | Responsibility |
+| --- | --- |
+| `content_kind` | Required value of `word`, `phrase` or `sentence`. Keep this independent of part of speech and editable tags. |
+| `original`, `translation`, `tags` | Editable values. Preserve existing article handling, pronunciation and typed-answer expectations. |
+| `word_details` | Required JSONB object with structured meanings, usage, register, grammar, related expressions and a forms list. A free-text form is one unlabeled entry. Use empty lists when there is no content. |
+| `comments` | Free text from the learner, imports or explicitly accepted enrichment. Keep generated translation guidance in word details. |
+| `example_pairs` | Reuse the existing ordered JSONB array. Extend its element type with optional `colloquial`. Use an empty array when there are no examples. |
+| `study_example_index` | Zero-based position of the selected complete example. Store `null` for **No example** on words and phrases and always for sentences. This field controls both display and example recall. |
+
+Use one simple format for every example.
+
+```ts
+type Example = {
+  sample: string
+  translation: string
+  colloquial?: string
+}
+```
+
+An example is complete when `sample` and `translation` are both nonblank. Omit `colloquial` when empty. When present, it shares the meaning and translation of `sample`. A different sentence gets its own entry.
+
+## Conversion rules
+
+These rules belong only in the one-time migration. Capture the original history values before rewriting them so matching remains reproducible. Remove fallback readers, delimiter splitting, obsolete schemas and duplicate serializers from the application.
+
+| Input | One-time conversion |
+| --- | --- |
+| Saved notes | Keep explicit pairs in `example_pairs`, including incomplete pairs. Populate that column from recoverable flat examples where needed. Preserve IDs, edits, tags, provenance and free text. Preserve an identifiable selection, otherwise choose the first complete example where allowed. |
+| Generated content | Use the original history response to recover structure when the old generated fields match exactly. Match by owner and language pair, using the history ID when present and requiring a unique exact match otherwise. Preserve edited fields. |
+| Ambiguous text | Keep unrecognized comments verbatim and free-form morphology as an unlabeled form. Preserve ambiguous joined example text and its translation in one unselected editable example. Never guess boundaries from punctuation. |
+| Content kind | Use verified sentence or phrase information when available. For uncertain items, propose `word` as the editable default and report those IDs during the dry run. Apply the same default to new imports without a specified kind. |
+| Translation history | Convert `translation_history.response_json` to the current schema, including verb-form lists. Rename `sample_translation` to `translation` in old examples here. For adjacent Finnish entries explicitly labeled standard and colloquial with the same translation, put the standard sentence in `sample` and the spoken sentence in `colloquial`. Otherwise keep entries separate. Keep history IDs and timestamps. |
+| Pending imports | Convert staged `import_source_note.mapped_content` for jobs that can still publish notes. Leave raw source archives and imported scheduling data intact. |
+
+## Reference cards
+
+For a complete sentence, the entire revealed study content is the pair itself.
+
+> **The new policy provided fresh impetus to the project.**
+>
+> **Новая политика дала проекту свежий толчок.**
+
+For the word in the screenshot, the same sentence is useful as an example.
+
+> **impetus**
+>
+> **толчок**
+>
+> Plural &nbsp; **impetuses**
+>
+> **The new policy provided fresh impetus to the project.**<br>
+> Новая политика дала проекту свежий толчок.
+
+The other examples remain available in **Edit card**.
+
+For a Finnish phrase such as **mä oon**, selecting one example shows its standard and colloquial wording together, followed by the translation once.
+
+> Standard &nbsp; **Minä olen kotona.**<br>
+> Colloquial &nbsp; **Mä oon kotona.**<br>
+> Я дома.
+
+When there is no colloquial version, show the sentence and its translation without register labels.
+
+### Layout notes
+
+- Keep the centered prompt, accent-colored answer and existing font. Give forms a quieter label and a medium-weight value. Use a left-aligned example block up to 60ch wide, a slightly larger source sentence and a secondary, legible translation. Use spacing and weight as well as color.
+- Start with 20–24 px between sections and 6–8 px between example lines. Wrap long text around the audio control. Show each example and answer once.
+- Place **More details** low in the scrolling card above the fixed rating bar, with a comfortable tap target. Let space above it grow on short cards and let it follow long content naturally. For *impetus*, show alternatives such as *импульс, стимул*, usage guidance, frequency and style in labeled rows. For sentences and phrases, limit details to meaning and register. Keep free-text notes in the editor.
+
+## Work log
+
+Add the newest entry first. Link to a commit or test report when useful. Keep private note content and database credentials out of this log.
+
+| Date | Step | Result and decisions | Verification or remaining work |
+| --- | --- | --- | --- |
+| 2026-12-13 | Planning | Agreed on one saved format, optional colloquial wording, shared **No example** and a one-time migration. | 192 existing tests passed during design review. In-memory checks covered selection, JSONB matching and Anki counts. These establish the baseline only. Implementation and migration remain open. |
