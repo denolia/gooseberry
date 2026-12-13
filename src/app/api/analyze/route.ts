@@ -1,5 +1,6 @@
 import { MessageError } from "@/i18n/errors";
 import { startUsage, finishUsage } from "@/db/usageRepo";
+import { getOpenAIConfig } from "@/lib/openai/config";
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -22,10 +23,7 @@ import {
 
 export const maxDuration = 60;
 
-const analysisModel =
-  process.env.OPENAI_TEXT_ANALYSIS_MODEL ??
-  process.env.OPENAI_TRANSLATION_MODEL ??
-  "gpt-5-mini";
+const { analysisModel, reasoningEffort } = getOpenAIConfig();
 
 const RequestSchema = z.object({
   text: z.string().min(1).max(20000),
@@ -153,7 +151,7 @@ export async function POST(request: Request) {
     completion = await client.chat.completions.create({
       model: analysisModel,
       max_completion_tokens: 2400,
-      reasoning_effort: "minimal",
+      reasoning_effort: reasoningEffort,
       messages: [
         {
           role: "system",

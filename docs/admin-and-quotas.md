@@ -31,7 +31,7 @@ An explicit missing-content request atomically locks the user's account row, che
 | Per UTC day     | 100,000 reserved tokens per user |
 | Provider output | 2,000 tokens per request         |
 
-`ENRICHMENT_DAILY_TOKEN_LIMIT` changes the daily ceiling; zero disables new generation and invalid values fall back to the default. Translation/analysis usage is separate from this ceiling. `OPENAI_ENRICHMENT_MODEL` overrides `OPENAI_TRANSLATION_MODEL`, otherwise `gpt-5-mini` is used. All generation flows disable automatic SDK retries.
+`ENRICHMENT_DAILY_TOKEN_LIMIT` changes the daily ceiling. Zero disables new generation and invalid values fall back to the default. Translation and analysis usage are separate from this ceiling. Enrichment uses `OPENAI_ENRICHMENT_MODEL` if set and the [default text model](../src/lib/openai/config.ts) otherwise. All generation flows disable automatic SDK retries.
 
 The reservation covers UTF-8 prompt bytes, output and framing overhead. It is deliberately conservative and remains separate from actual provider usage. Failed/unknown calls retain their reservation for the day because provider spend can already have occurred.
 

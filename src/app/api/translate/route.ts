@@ -1,5 +1,6 @@
 import { startUsage, finishUsage } from "@/db/usageRepo";
 import { countInputWords } from "@/lib/admin/wordCount";
+import { getOpenAIConfig } from "@/lib/openai/config";
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
 import { zodResponseFormat } from "openai/helpers/zod";
@@ -18,8 +19,8 @@ import {
 } from "@/components/ui/Languages";
 
 export const maxDuration = 60; // This function can run for a maximum of 60 seconds
-const timeoutMs = 60000; // timeout for the request in milliseconds
-const translationModel = process.env.OPENAI_TRANSLATION_MODEL ?? "gpt-5-mini";
+const timeoutMs = 60000;
+const { translationModel, reasoningEffort } = getOpenAIConfig();
 const maxCompletionTokens = 1800;
 
 function getErrorMessage(error: unknown) {
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
                 responseSchema,
                 "translation_response",
               ),
-              reasoning_effort: "minimal",
+              reasoning_effort: reasoningEffort,
               stream_options: { include_usage: true },
             },
             { signal: abortController.signal },

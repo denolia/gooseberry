@@ -25,13 +25,11 @@ import {
   missingEnrichmentFields,
 } from "@/lib/anki/enrichment";
 import { BodyReadError, readBoundedJson } from "@/lib/http/readJson";
+import { getOpenAIConfig } from "@/lib/openai/config";
 
 export const maxDuration = 60;
 const maxCompletionTokens = 2000;
-const model =
-  process.env.OPENAI_ENRICHMENT_MODEL ??
-  process.env.OPENAI_TRANSLATION_MODEL ??
-  "gpt-5-mini";
+const { enrichmentModel: model, reasoningEffort } = getOpenAIConfig();
 const configuredLimit = Number(
   process.env.ENRICHMENT_DAILY_TOKEN_LIMIT ?? 100000,
 );
@@ -187,7 +185,7 @@ export async function POST(request: Request, context: RouteContext) {
       {
         model,
         max_completion_tokens: maxCompletionTokens,
-        reasoning_effort: "minimal",
+        reasoning_effort: reasoningEffort,
         response_format: zodResponseFormat(
           EnrichmentProposalSchema,
           "missing_vocabulary_fields",

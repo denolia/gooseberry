@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import * as readerConfig from "../src/lib/audio/readerConfig.ts";
+import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 import { loadReaderSpeechCache } from "./helpers/readerSpeechCache.mjs";
 
 function loadSpeech({
@@ -24,10 +25,15 @@ function loadSpeech({
     },
   ).outputText;
   const exports = {};
-  new Function("require", "exports", "process", code)(
+  new Function("require", "exports", code)(
     (name) => {
       if (name === "./readerConfig") return readerConfig;
       if (name === "./readerSpeechCache") return cache.cache;
+      if (name === "@/lib/openai/config")
+        return {
+          getOpenAIConfig: () =>
+            getOpenAIConfig({ OPENAI_TTS_MODEL: model, OPENAI_TTS_VOICE: voice }),
+        };
       if (name !== "openai") throw new Error(`Unexpected dependency ${name}`);
       return {
         __esModule: true,
@@ -46,7 +52,6 @@ function loadSpeech({
       };
     },
     exports,
-    { env: { OPENAI_TTS_MODEL: model, OPENAI_TTS_VOICE: voice } },
   );
   return { speech: exports, calls, cache };
 }

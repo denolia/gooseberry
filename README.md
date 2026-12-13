@@ -132,9 +132,15 @@ boundaries, concurrency handling and the manual UI checklist.
 
 Install/dev/build prepares the local SQL.js WASM used by the import worker.
 `ENRICHMENT_DAILY_TOKEN_LIMIT` defaults to 100,000 reserved tokens per user per
-UTC day; zero disables new generation. `OPENAI_ENRICHMENT_MODEL` optionally
-overrides `OPENAI_TRANSLATION_MODEL` (default `gpt-5-mini`). See
+UTC day; zero disables new generation. See
 [usage and quota details](docs/admin-and-quotas.md) before changing limits.
+
+The [OpenAI configuration](src/lib/openai/config.ts) defines the model defaults.
+Use `OPENAI_TRANSLATION_MODEL` for translation, `OPENAI_TEXT_ANALYSIS_MODEL` for
+text analysis, and `OPENAI_ENRICHMENT_MODEL` for word-set enrichment.
+`OPENAI_REASONING_EFFORT` sets the effort for all three text features and
+defaults to `low` if unset or unrecognized. Choose a value supported by each
+configured text model. `OPENAI_TTS_MODEL` and `OPENAI_TTS_VOICE` configure speech.
 
 Linting uses Oxlint with the migrated Next.js, TypeScript, React, import, and
 accessibility rules in `.oxlintrc.json`. Prettier remains the formatter. The React

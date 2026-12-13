@@ -48,8 +48,8 @@ const legacyVoices = new Set<ReaderVoice>([
   "shimmer",
 ]);
 
-export function getReaderVoices(model: string) {
-  return model.startsWith("tts-1")
+export function getReaderVoices(useLegacyVoices: boolean) {
+  return useLegacyVoices
     ? READER_VOICES.filter((voice) => legacyVoices.has(voice.id))
     : [...READER_VOICES];
 }

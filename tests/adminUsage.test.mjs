@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import { isAdminEmail } from "../src/lib/admin/access.ts";
 import { countInputWords } from "../src/lib/admin/wordCount.ts";
+import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 
 process.env.ADMIN_EMAILS = "admin-one@example.com, ADMIN-TWO@example.com";
 
@@ -165,6 +166,10 @@ test("usage is attributed to the user, preserves billable failures and distingui
 test("translation route records tokens for invalid output and persists usage before completing successful streams", async () => {
   for (const valid of [true, false]) {
     const calls = [];
+    const config = getOpenAIConfig({
+      OPENAI_TRANSLATION_MODEL: "translation-test-model",
+      OPENAI_REASONING_EFFORT: "medium",
+    });
     const completion = {
       id: "response-1",
       model: "test",
@@ -182,7 +187,9 @@ test("translation route records tokens for invalid output and persists usage bef
         default: class {
           chat = {
             completions: {
-              stream: () => {
+              stream: (request) => {
+                assert.equal(request.model, "translation-test-model");
+                assert.equal(request.reasoning_effort, "medium");
                 calls.push("openai");
                 return {
                   on: () => {},
@@ -215,9 +222,11 @@ test("translation route records tokens for invalid output and persists usage bef
         getLanguageCode: () => "en",
       },
       "@/lib/admin/wordCount": { countInputWords },
+      "@/lib/openai/config": { getOpenAIConfig: () => config },
       "@/db/usageRepo": {
         startUsage: async (input) => {
           assert.equal(input.userId, "authenticated-user");
+          assert.equal(input.model, "translation-test-model");
           calls.push("reserve");
           return "usage-1";
         },

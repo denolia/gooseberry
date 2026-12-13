@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import * as readerConfig from "../src/lib/audio/readerConfig.ts";
+import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 
 test("speech generator requests a clear MP3 pronunciation", async () => {
   const calls = [];
@@ -23,6 +24,8 @@ test("speech generator requests a clear MP3 pronunciation", async () => {
   new Function("require", "exports", code)((name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "./readerConfig") return readerConfig;
+    if (name === "@/lib/openai/config")
+      return { getOpenAIConfig: () => getOpenAIConfig({}) };
     if (name === "./readerSpeechCache")
       return {
         getOrGenerateReaderSpeech: () => {

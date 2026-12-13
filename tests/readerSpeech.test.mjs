@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import * as languages from "../src/components/ui/Languages.ts";
 import * as readerConfig from "../src/lib/audio/readerConfig.ts";
+import { getOpenAIConfig } from "../src/lib/openai/config.ts";
 const bodies = loadSource(
   new URL("../src/lib/http/readJson.ts", import.meta.url),
 );
@@ -23,7 +24,8 @@ function loadRoute({
   generate,
 } = {}) {
   const calls = { speech: [], access: [] };
-  const voices = readerConfig.getReaderVoices(model);
+  const { speechUsesLegacyVoices } = getOpenAIConfig({ OPENAI_TTS_MODEL: model });
+  const voices = readerConfig.getReaderVoices(speechUsesLegacyVoices);
   const config = {
     voices,
     defaultVoice: voices.find((voice) => voice.id === "marin")?.id ?? "alloy",
