@@ -135,6 +135,8 @@ and the matching application release. Use the conversion runner after 0017.
 Avoid `drizzle-kit push` here. It skips data conversion and may truncate the
 populated table. The runner retains the original example text, translation and
 forms columns for comparison after rollout.
+After 0018, run [migration 0019](docs/study-card-content-plan.md#recover-joined-examples-after-0018)
+to recover matching joined examples and select the first pair for study.
 
 Install/dev/build prepares the local SQL.js WASM used by the import worker.
 `ENRICHMENT_DAILY_TOKEN_LIMIT` defaults to 100,000 reserved tokens per user per

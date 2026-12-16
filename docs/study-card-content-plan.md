@@ -1,10 +1,10 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 16 December 2026 · Step 5 complete · Release checks in progress**
+**Last updated 17 December 2026 · Step 5 complete · Release checks in progress**
 
 ## Resume here
 
-**Next task** — Coordinate the [rollout](#9-live-rollout) of the current application with migration 0018. The next feature task is [6.1](#6-editing-during-study). Editing during study and the remaining Anki export work are outside this release.
+**Next task** — Apply [migration 0019](#recover-joined-examples-after-0018) to recover the examples found in the production preview. The next feature task is [6.1](#6-editing-during-study).
 
 **Blockers** — Verify publishing access before changing the live database. The read-only preview and a rehearsal on temporary copies succeeded. A restorable backup and production verification remain open.
 
@@ -71,6 +71,20 @@ For the step 8 rehearsal, set `STUDY_MIGRATION_DATABASE_URL` to a disposable Neo
 3. Check the counts and original progress as described in steps 8–9. After a successful commit, rollback requires the backup and matching application version. Measure peak memory as well as time on the copy because the runner indexes the original history in memory.
 
 The default test fixture applies 0018. Migration tests start at 0017. The translated history format uses `content_kind`, a separate part of speech in `type`, ordered verb forms and `{ sample, translation, colloquial? }` examples.
+
+#### Recover joined examples after 0018
+
+Migration 0019 repairs words and phrases where the only stored pair still matches both retained example columns. It splits on the original formatter's semicolon and space, keeps the pairs in order and selects the first. Both lists must have the same number of nonempty entries. The runner checks sentence punctuation at each boundary. Ten unpunctuated lists were verified against their translations and are recognized by a hash of both complete strings. The preview reports IDs for candidates it skips.
+
+With `STUDY_MIGRATION_DATABASE_URL` set to the target database, run:
+
+```sh
+node migrations/0019_split_study_examples/migrate.mjs --preview
+node migrations/0019_split_study_examples/migrate.mjs --apply
+node migrations/0019_split_study_examples/migrate.mjs --preview
+```
+
+The apply step locks the candidate notes and updates their examples, selection, content revision and edit timestamp in one transaction. A second preview should report zero cards to repair. Existing exercises, reviews and schedules retain their identities. The current study view reads the repaired notes on reload.
 
 ### 3. Storage and exercises
 
@@ -203,6 +217,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-17 | 2.4 follow-up | Added migration 0019 for examples that 0018 retained as a single joined pair. | Read-only production preview found 205 repairable cards, 545 pairs and zero skipped candidates. All eight focused migration tests passed, including review preservation and repeat application. Production apply is pending. |
 | 2026-12-16 | 2.3 and release checks | Deferred the three column drops to preserve the original wording during rollout. Excluded those fields from application reads. | The preview found no invalid rows. The runner took about five seconds on temporary Neon copies and preserved the original columns and exercises. Rolled back the rehearsal. All 641 tests passed in three batches. Production build, type checking, translations and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. |
 | 2026-12-14 | 5.4 | Long text wraps below the audio control. Checked short and long words, phrases and sentences in an isolated Chrome preview with simulated review responses at mobile and desktop widths in both themes. Confirmed one Finnish translation, details reset and fixed controls. | All 641 tests passed in three batches. One Reader audio timer assertion failed in the first full run and passed alone and in its batch. Type checking, 1,090 messages and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. Live checks remain in step 8. |
 | 2026-12-14 | 5.3 | Added localized native More details after reveal. Short answers leave space above it. Keyboard activation of the disclosure does not rate a card. | Checked Space, Enter, no extra requests and a closed disclosure on advance in an isolated Chrome preview. Long prompts still reserve too much width beside audio on narrow screens. |
