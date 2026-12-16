@@ -17,7 +17,7 @@ import {
   smallint,
   date,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import type { SerializedFsrsStateProjection } from "@/lib/review/fsrs";
 import type { ContentKind, Example, WordDetails } from "@/lib/vocabulary/note";
 
@@ -225,6 +225,10 @@ export const wordSetItem = pgTable(
     contentKind: text("content_kind").$type<ContentKind>().notNull(),
     wordDetails: jsonb("word_details").$type<WordDetails>().notNull(),
     studyExampleIndex: integer("study_example_index"),
+    // Keep the original values through rollout without maintaining a second copy.
+    legacyWordForms: text("word_forms").default("").notNull(),
+    legacySample: text("sample").default("").notNull(),
+    legacySampleTranslation: text("sample_translation").default("").notNull(),
     comments: text("comments").default("").notNull(),
     tags: text("tags").default("").notNull(),
 
@@ -279,6 +283,15 @@ export const wordSetItem = pgTable(
       .where(sql`${t.sourceNoteKey} IS NOT NULL`),
   }),
 );
+
+// The retained columns belong to the schema only. Exclude them from note reads.
+const {
+  legacyWordForms: _legacyWordForms,
+  legacySample: _legacySample,
+  legacySampleTranslation: _legacySampleTranslation,
+  ...currentItemColumns
+} = getTableColumns(wordSetItem);
+export { currentItemColumns };
 
 // A stable review identity for one prompt generated from a word-set item.
 // The item owns the editable note content; this row only identifies the card.

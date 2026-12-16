@@ -1,7 +1,7 @@
 import { MessageError } from "@/i18n/errors";
 import type { ErrorMessageKey, MessageValues } from "@/i18n/messages";
 import { getDb } from "@/db/drizzle";
-import { wordSet, wordSetItem } from "@/db/schema";
+import { currentItemColumns, wordSet, wordSetItem } from "@/db/schema";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { insertStudyCards } from "@/db/writeStudyCards";
 import {
@@ -159,7 +159,7 @@ export async function addItemsToWordSet(
 export async function getWordSetItems(wordSetId: string) {
   const db = getDb();
   return db
-    .select()
+    .select(currentItemColumns)
     .from(wordSetItem)
     .where(eq(wordSetItem.wordSetId, wordSetId))
     .orderBy(wordSetItem.position);
@@ -168,7 +168,7 @@ export async function getWordSetItems(wordSetId: string) {
 export async function getWordSetItem(itemId: string) {
   const db = getDb();
   const [item] = await db
-    .select()
+    .select(currentItemColumns)
     .from(wordSetItem)
     .where(eq(wordSetItem.id, itemId))
     .limit(1);
@@ -182,7 +182,7 @@ export async function getEditableWordSetItem(
   itemId: string,
 ) {
   const [row] = await getDb()
-    .select({ item: wordSetItem })
+    .select({ item: currentItemColumns })
     .from(wordSetItem)
     .innerJoin(wordSet, eq(wordSet.id, wordSetItem.wordSetId))
     .where(

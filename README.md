@@ -130,6 +130,12 @@ Study undo requires [`0017_study_undo.sql`](migrations/0017_study_undo.sql) befo
 deploying the updated reviewer. See [study undo](docs/study-undo.md) for session
 boundaries, concurrency handling and the manual UI checklist.
 
+Structured study cards require [migration 0018](docs/study-card-content-plan.md#migration-commands)
+and the matching application release. Use the conversion runner after 0017.
+Avoid `drizzle-kit push` here. It skips data conversion and may truncate the
+populated table. The runner retains the original example text, translation and
+forms columns for comparison after rollout.
+
 Install/dev/build prepares the local SQL.js WASM used by the import worker.
 `ENRICHMENT_DAILY_TOKEN_LIMIT` defaults to 100,000 reserved tokens per user per
 UTC day; zero disables new generation. See

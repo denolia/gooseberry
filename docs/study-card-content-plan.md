@@ -1,12 +1,12 @@
 # Study cards for words, phrases and sentences
 
-**Last updated 14 December 2026 · Step 5 complete**
+**Last updated 16 December 2026 · Step 5 complete · Release checks in progress**
 
 ## Resume here
 
-**Next task** — [6.1](#6-editing-during-study). Add the study actions menu and open the shared editor in a dialog. Step 6 has not started. Only isolated, in-memory databases have been migrated. Release migration 0018 and the structured app together.
+**Next task** — Coordinate the [rollout](#9-live-rollout) of the current application with migration 0018. The next feature task is [6.1](#6-editing-during-study). Editing during study and the remaining Anki export work are outside this release.
 
-**Blockers** — None for local work. The migration rehearsal will establish how many notes need manual review and how long the switch will take.
+**Blockers** — Verify publishing access before changing the live database. The read-only preview and a rehearsal on temporary copies succeeded. A restorable backup and production verification remain open.
 
 | Step | Status | Depends on | Finish when |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@
 | [5. Study display](#5-study-display) | Done | 3 | Each exercise shows the right content and details. |
 | [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
 | [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
-| [8. Release checks](#8-release-checks) | Planned | 1–7 | Checks pass and the migration and rollback have been rehearsed. |
+| [8. Release checks](#8-release-checks) | In progress | 1–5 for this release | Checks pass and the migration and rollback have been rehearsed. |
 | [9. Live rollout](#9-live-rollout) | Planned | 8 | Data and study behavior are verified after the switch. |
 
 ### How to keep this plan current
@@ -55,10 +55,12 @@ A **note** is the saved word, phrase or sentence. An **exercise** has its own sc
 
 - [x] **2.1** Prepare ordered SQL changes in [migrations](../migrations) and a one-time conversion script. Add the new fields first. Keep the old fields available until conversion and validation finish. Record the exact commands for rehearsal and rollout here when they exist.
 - [x] **2.2** Implement the [conversion rules](#conversion-rules). Provide a read-only preview that reports counts, uncertain kinds, ambiguous examples and invalid rows. Keep all old-format parsing inside the migration.
-- [x] **2.3** Backfill missing allowed exercise identities once. Validate every converted row, enforce the new constraints, keep `example_pairs` and retire the flat `sample`, `sample_translation` and `word_forms` columns.
+- [x] **2.3** Backfill missing allowed exercise identities once. Validate every converted row, enforce the new constraints and keep `example_pairs`. Retain `sample`, `sample_translation` and `word_forms` unchanged for comparison after rollout.
 - [x] **2.4 Verify** — In [PGlite](../tests/helpers/postgres.mjs), seed a pre-migration database with edited notes, ambiguous punctuation, incomplete imports, Finnish history and reviews. Run the conversion between the SQL steps. Compare IDs, preserved text and progress with the original fixture. Also check a fresh database.
 
 #### Migration commands
+
+Use the runner below for 0018. A schema push can truncate the table and skips the conversion. The three retained columns stay in the Drizzle schema so future schema comparisons preserve them. The application ignores these values and new notes use their empty defaults. They cannot restore changed history, comments or example pairs. Keep a separate backup.
 
 Run `node --test tests/studyCardMigration.test.mjs` for the isolated fixtures. They apply migrations through 0017 and exercise [the 0018 runner](../migrations/0018_study_card_content/migrate.mjs) separately. Keep the SQL files together with the runner. Running the SQL files alone would skip data conversion.
 
@@ -109,7 +111,7 @@ The default test fixture applies 0018. Migration tests start at 0017. The transl
 
 ### 8. Release checks
 
-- [ ] **8.1** Run `pnpm test`, `pnpm typecheck`, `pnpm translations:check`, `pnpm lint` and `pnpm build`. Record results and failures in the work log. Follow [AGENTS.md](../AGENTS.md) for focused behavior tests and minimal localization coverage.
+- [x] **8.1** Run the test suite, `pnpm typecheck`, `pnpm translations:check`, `pnpm lint` and `pnpm build`. Record results and failures in the work log. Follow [AGENTS.md](../AGENTS.md) for focused behavior tests and minimal localization coverage.
 - [ ] **8.2** Walk through the [reference cards](#reference-cards) on mobile and desktop, in light and dark themes. Check keyboard navigation, long answers, the fixed controls and the disclosure. Switch the selected example, reload, disable it and re-enable it.
 - [ ] **8.3** Rehearse the full migration and rollback on a copy. Measure duration, report uncertain cases, and verify converted notes can be opened, edited, studied and exported. Record the commands, results and expected maintenance window. Resolve validation failures before rollout.
 - [ ] **8.4** Update the [capture](anki-ux.md), [review](native-review-architecture.md), [import](anki-import.md) and [Undo](study-undo.md) docs to describe shipped behavior.
@@ -121,6 +123,8 @@ Keep this separate from local implementation and rehearsal. The release uses a s
 - [ ] **9.1** Pause writes, including translation and import jobs. Take a restorable backup and retain the matching application release.
 - [ ] **9.2** Run the rehearsed migration in order. Compare note counts, existing exercise IDs, export GUIDs, review events, FSRS schedules, imported progress, activity and exposure against the backup. Account for newly backfilled identities separately.
 - [ ] **9.3** Deploy and smoke-test before reopening writes. If validation or smoke checks fail, restore the matching database and application release while writes remain paused. Record the outcome and update the status above.
+
+- [ ] **9.4 Follow-up** — After verifying real notes, edits, study and exports against the retained examples, review any discrepancies. Remove the unused columns and their Drizzle declarations only in a separate migration.
 
 ## Storage
 
@@ -199,6 +203,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-16 | 2.3 and release checks | Deferred the three column drops to preserve the original wording during rollout. Excluded those fields from application reads. | The preview found no invalid rows. The runner took about five seconds on temporary Neon copies and preserved the original columns and exercises. Rolled back the rehearsal. All 641 tests passed in three batches. Production build, type checking, translations and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. |
 | 2026-12-14 | 5.4 | Long text wraps below the audio control. Checked short and long words, phrases and sentences in an isolated Chrome preview with simulated review responses at mobile and desktop widths in both themes. Confirmed one Finnish translation, details reset and fixed controls. | All 641 tests passed in three batches. One Reader audio timer assertion failed in the first full run and passed alone and in its batch. Type checking, 1,090 messages and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. Live checks remain in step 8. |
 | 2026-12-14 | 5.3 | Added localized native More details after reveal. Short answers leave space above it. Keyboard activation of the disclosure does not rate a card. | Checked Space, Enter, no extra requests and a closed disclosure on advance in an isolated Chrome preview. Long prompts still reserve too much width beside audio on narrow screens. |
 | 2026-12-14 | 5.2 | Moved answer presentation into StudyAnswer. Forms and examples now have distinct spacing and labels. The headword translation stays hidden until reveal on forms and example recall. | All 42 session checks passed, including both Finnish versions, one translation, audio, typing and Undo. Type checking and focused lint passed. |

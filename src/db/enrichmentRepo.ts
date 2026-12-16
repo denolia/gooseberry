@@ -4,7 +4,12 @@ import { MessageError } from "@/i18n/errors";
 import { and, eq, sql } from "drizzle-orm";
 import { noteContent, VocabularyNoteSchema } from "@/lib/vocabulary/note";
 import { getDb } from "@/db/drizzle";
-import { enrichmentRequest, wordSet, wordSetItem } from "@/db/schema";
+import {
+  currentItemColumns,
+  enrichmentRequest,
+  wordSet,
+  wordSetItem,
+} from "@/db/schema";
 import { getImportNoteContext } from "@/db/ankiImportRepo";
 import {
   enrichmentContent,
@@ -30,7 +35,7 @@ export async function getEnrichmentItem(
 ) {
   const [row] = await getDb()
     .select({
-      item: wordSetItem,
+      item: currentItemColumns,
       sourceLang: wordSet.sourceLang,
       targetLang: wordSet.targetLang,
     })

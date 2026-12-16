@@ -59,6 +59,10 @@ test("note API scopes writes and history by owner and language, returning saved 
   const created = await (await send("POST", input)).json();
   assert.equal(created.item.contentRevision, 0);
   assert.deepEqual(created.item.examplePairs, finnishTranslation.example_usage);
+  await client.query(
+    "UPDATE word_set_item SET sample_translation='retained original' WHERE id=$1",
+    [created.item.id],
+  );
   const update = { ...card, itemId: created.item.id, studyExampleIndex: null };
   const oldClient = await send("PATCH", update);
   assert.equal(oldClient.status, 400);
@@ -96,6 +100,17 @@ test("note API scopes writes and history by owner and language, returning saved 
   const reopened = (await (await read(created.item.id)).json()).item;
   assert.equal(reopened.studyExampleIndex, 1);
   assert.deepEqual(reopened.examplePairs, finnishTranslation.example_usage);
+  const [listed] = await repo.getWordSetItems(set.id);
+  assert.doesNotMatch(JSON.stringify(listed), /retained original/);
+  assert.equal(
+    (
+      await client.query(
+        "SELECT sample_translation FROM word_set_item WHERE id=$1",
+        [created.item.id],
+      )
+    ).rows[0].sample_translation,
+    "retained original",
+  );
 
   const history = async (user, lang) => {
     return (

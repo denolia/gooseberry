@@ -15,7 +15,7 @@ ALTER TABLE word_set_item
       study_example_index >= 0
       AND study_example_index < jsonb_array_length(example_pairs)
     )
-  ),
-  DROP COLUMN sample,
-  DROP COLUMN sample_translation,
-  DROP COLUMN word_forms;
+  );
+
+-- Retain sample, sample_translation and word_forms unchanged for comparison
+-- after rollout. Removing them is a separate migration.

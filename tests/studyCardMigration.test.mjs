@@ -145,7 +145,8 @@ test("preview is read-only and migration preserves note identities and schedulin
   const snapshot = async () => ({
     items:
       await rows(`SELECT id, anki_note_guid, position, original, translation, tags, content_revision,
-      field_origins, created_at, updated_at, source_translation_id FROM word_set_item ORDER BY position`),
+      field_origins, created_at, updated_at, source_translation_id, word_forms, sample, sample_translation
+      FROM word_set_item ORDER BY position`),
     history: await rows(
       "SELECT id, input_text, created_at FROM translation_history ORDER BY id",
     ),
@@ -224,9 +225,9 @@ test("invalid inputs block conversion and a late DDL failure rolls back content 
   assert.deepEqual(await migrate(client, { apply: true }), preview);
   await client.exec(`
     UPDATE word_set_item SET example_pairs = '[]' WHERE position = 0;
-    CREATE VIEW old_view AS SELECT sample FROM word_set_item;
+    ALTER TABLE word_set_item ADD CONSTRAINT word_set_item_study_example_index_check CHECK (true);
   `);
-  await assert.rejects(migrate(client, { apply: true }), { code: "2BP01" });
+  await assert.rejects(migrate(client, { apply: true }), { code: "42710" });
   const {
     rows: [original],
   } = await client.query(`
@@ -238,13 +239,9 @@ test("invalid inputs block conversion and a late DDL failure rolls back content 
   assert.deepEqual(original.response_json, response);
 });
 
-test("fresh database retires flat columns and rejects invalid stored selections", async (t) => {
+test("new notes need no flat fields and stored selections must stay in bounds", async (t) => {
   const client = await database(t);
   assert.equal((await migrate(client, { apply: true })).addedExercises, 0);
-  const { rows } =
-    await client.query(`SELECT * FROM information_schema.columns WHERE
-    table_name = 'word_set_item' AND column_name IN ('word_forms','sample','sample_translation')`);
-  assert.equal(rows.length, 0);
   await client.exec(`
     INSERT INTO app_user (provider, provider_user_id) VALUES ('test', 'user');
     INSERT INTO word_set (user_id, name, source_lang, target_lang)
