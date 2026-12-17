@@ -1,6 +1,6 @@
 # Study flow: implementation state
 
-Updated **12 November 2026**. All four revision steps are implemented. This document describes the current contract and deployment requirements; superseded proposals and historical validation checkpoints have been removed.
+All four revision steps were implemented by **12 November 2026**. This document records that rollout and its verification. See [study order](study-order.md) for the current queue rules and examples of same-session repeats.
 
 ## Implementation checklist
 
@@ -91,13 +91,7 @@ Implementation: [migration/backfill](../migrations/0016_study_activity.sql), [ac
 
 ## Exercise and scheduling contract
 
-| Key           | Prompt → answer                     | Required content       |
-| ------------- | ----------------------------------- | ---------------------- |
-| `recognition` | Source word → translation           | Source and translation |
-| `production`  | Translation → source word           | Source and translation |
-| `type_answer` | Translation → typed source word     | Source and translation |
-| `word_forms`  | Source word → word forms            | Source and forms       |
-| `example`     | Translated example → source example | Both example sentences |
+The [exercise table](study-order.md#independent-exercises-and-saved-introductions) lists the supported note kinds, required content and introduction prerequisites.
 
 Each exercise has independent FSRS memory/history. Missing content hides exercises without deleting identities. Typing comparison provides feedback; the learner chooses the rating. Forms, examples, and answer context can expose related content, so all displayed types contribute note exposure. Due work precedes New introductions. Learning/Review/Relearning use global due-time order without extra short-step priority. All-available never pulls future work forward.
 

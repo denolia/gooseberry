@@ -56,13 +56,11 @@ It preserves more than just the source word and translation, including examples,
 
 ## Study in Gooseberry
 
-Native study uses the same five exercise directions as export: recognition,
-production, word forms, typed production and example recall. Each exercise has
-its own stable card identity and FSRS schedule while sharing the editable
-vocabulary item. Forms/examples appear when the required content is present;
-removing that content preserves their review histories. Existing recognition
-progress is retained. Typed-answer feedback supports self-rating; the chosen
-rating determines the next review.
+Every note supports recognition and production. Words and phrases also support
+typing and recall of a selected example. Only words support the **Word forms**
+exercise. Each exercise has its own stable card identity and FSRS schedule.
+Removing required content preserves the exercise's history. Typed-answer
+feedback supports self-rating and the chosen rating determines the next review.
 
 Scheduled due reviews come first. New words start with recognition, then
 production after recognition is saved, then typing, forms and examples after
@@ -72,7 +70,8 @@ Every displayed card marks its word as seen. Recognition, production and typing
 in Review/Relearning wait until the next 2 am in the saved study time zone if
 that word was already seen today. New/Learning and forms/examples remain
 available when due. This availability rule preserves each card's FSRS schedule.
-See [Native review architecture](docs/native-review-architecture.md).
+See [study order and same-session repeats](docs/study-order.md) and
+[native review architecture](docs/native-review-architecture.md).
 
 ## Import Anki Vocabulary
 

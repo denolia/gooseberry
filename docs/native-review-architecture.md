@@ -2,19 +2,19 @@
 
 ## Notes and exercise identities
 
-A user-owned `word_set` groups vocabulary under one language pair. A `word_set_item` holds the editable note content and its stable Anki export GUID. Each item has five `study_card` identities, unique by item and template key.
+A user-owned `word_set` groups vocabulary under one language pair. A `word_set_item` holds the editable note content and its stable Anki export GUID. Each `study_card` is unique by item and template key. Words support all five templates, phrases omit forms, and sentences support only recognition and production.
 
-| Key           | Prompt → answer                     | Required fields             |
-| ------------- | ----------------------------------- | --------------------------- |
-| `recognition` | Source → translation                | Source and translation      |
-| `production`  | Translation → source                | Source and translation      |
-| `word_forms`  | Source → word forms                 | Source and forms            |
-| `type_answer` | Translation → typed source          | Source and translation      |
-| `example`     | Translated example → source example | Example and its translation |
+| Key           | Prompt → answer                     | Required fields        |
+| ------------- | ----------------------------------- | ---------------------- |
+| `recognition` | Source → translation                | Source and translation |
+| `production`  | Translation → source                | Source and translation |
+| `type_answer` | Translation → typed source          | Source and translation |
+| `word_forms`  | Source → word forms                 | Source and forms       |
+| `example`     | Translated example → source example | Selected complete pair |
 
 [The shared registry](../src/lib/review/templates.ts) defines these directions and availability for native study and APKG export. Empty fields hide only dependent exercises. All identities and histories remain intact, so restoring content resumes the same cards. Deleting a note cascades to its cards and reviews; separate activity receipts retain earned effort.
 
-Imported and library-edited notes retain structured example pairs, including unmatched text. The first complete pair supplies the example exercise; legacy notes without pairs use their stored example fields. Imported notes can retain an empty source/translation while awaiting an edit or explicit generation.
+Imported and library-edited notes retain structured example pairs, including unmatched text. Study uses the complete pair selected by `study_example_index`, which defaults to the first complete pair on a new word or phrase. A null selection pauses example recall. Imported notes can retain an empty source or translation while awaiting an edit or explicit generation.
 
 Library summaries distinguish words, available exercises and due exercises. Per-word review summaries aggregate available siblings; they do not replace their independent schedules.
 
@@ -22,7 +22,7 @@ Library summaries distinguish words, available exercises and due exercises. Per-
 
 Each exercise has its own canonical `review_event` history and replaceable `fsrs_card_state` projection. Events record the learner, card UUID, rating, time and optional duration/source metadata; replay orders them by review time and sequence. Imported progress can also supply a durable `study_card_import_baseline`. Replay starts from that baseline and applies only native events; an exercise without starting progress or review history is new. Creating a card never fabricates reviews.
 
-[The versioned FSRS adapter](../src/lib/review/fsrs.ts) calculates rating previews and state transitions on the server. Imported progress preserves the current schedule through a versioned conversion; subsequent ratings use Gooseberry's built-in settings rather than source presets. Imported suspension and unexpired burial exclude cards from queues, due counts and review submission. Reviewing one sibling does not alter the others.
+[The versioned FSRS adapter](../src/lib/review/fsrs.ts) calculates rating previews and state transitions on the server. Imported progress preserves the current schedule through a versioned conversion. Subsequent ratings use Gooseberry's built-in settings. Imported suspension and unexpired burial exclude cards from queues, due counts and review submission. A rating updates only that exercise's schedule. Displaying the prompt can [defer other exercises on the same note](#exposure-and-the-2-am-reset).
 
 Scheduled due reviews precede new exercises, globally earliest due first across the study scope. New notes start with recognition; its first saved introduction unlocks production, whose first saved introduction unlocks typing, forms, and example exercises. Within each set, New material uses that fixed type order, then note position; combined scopes take fair rounds from those streams with stable set/card tie breakers. Prerequisites are checked before batching/exclusions and again on submission; existing studied directions keep their own schedules even if an earlier type has never been studied. Canonical native history, imported studied baselines, and current projections preserve these decisions across cache rebuilds.
 
@@ -32,7 +32,7 @@ Profile study settings default to 20 new words per day per set, resetting at res
 
 `/study?scope=all` includes every owned set across language pairs. Explicit selections use `scope=sets&set=<uuid>` with repeated `set` parameters; one ID is single-set study. Add `filter=due_only` to exclude New exercises while retaining due Learning/Review/Relearning. The library toolbar offers Study all, Repeat all, and Custom study on the left, with import/create actions on the right. Button heights match, and the heading, description, and section/set separators are omitted. Custom study uses the existing native move-dialog shell and shared searchable picker with checkboxes; its footer offers Cancel, Repeat due only, and Study. The main set list has no selection checkboxes or allowance/settings description.
 
-`GET /api/study/queue` validates 1–100 explicit UUIDs, normalizes duplicates, and rejects empty, foreign, missing, or deleted selections. It reconciles the scope in bulk, applies eligibility before LIMIT, and returns global timing metadata. Search and the translation screen's language pair do not narrow the all-sets scope. Note/card identity, history, and exposure remain shared across every scope.
+`GET /api/study/queue` validates 1–100 explicit UUIDs, normalizes duplicates, and rejects empty, foreign, missing, or deleted selections. It repairs FSRS projections across the scope, applies eligibility before LIMIT, and returns global timing metadata. Search and the translation screen's language pair do not narrow the all-sets scope. Note/card identity, history, and exposure remain shared across every scope.
 
 `POST /api/study/activate` and `/api/study/reviews` derive the owned set from the card; each card supplies its own language pair for rendering/audio. Existing single-set pages and API routes wrap the common implementation, with legacy API writes retaining their set constraint. The reviewer preserves scope/filter on refills, invalidates readiness after displays, and invalidates readiness after saved grades and coalesces global `studyActivity` refreshes after pending saves settle. Activity is shared across every scope.
 
@@ -101,9 +101,9 @@ APKG export writes one Gooseberry note with applicable sibling templates. Its hi
 
 ## Database requirements
 
-Migration `0005` establishes review tables and recognition identities. Migration [`0008_multi_exercise_study_cards.sql`](../migrations/0008_multi_exercise_study_cards.sql) backfills the other directions while preserving existing recognition UUIDs, events and schedules. Owner-scoped reconciliation also creates missing identities when statistics/queues are read, without generating FSRS state.
+Migration `0005` establishes review tables and recognition identities. Migration [`0008_multi_exercise_study_cards.sql`](../migrations/0008_multi_exercise_study_cards.sql) backfills the other directions while preserving existing recognition UUIDs, events and schedules. After the [0018 backfill](study-card-content-plan.md#migration-commands), [note writes](../src/db/writeStudyCards.ts) create missing identities allowed by the note kind. Queue and statistics reads only [repair FSRS projections](../src/db/reviewProjectionRepo.ts) for existing cards.
 
-Import/content metadata requires [`0009`](../migrations/0009_anki_text_import.sql); requested enrichment requires [`0010`](../migrations/0010_requested_enrichment.sql). Migration [`0011`](../migrations/0011_imported_study_progress.sql) adds imported baselines, progress options, suspension and burial. It does not convert previously imported notes automatically; reimport into their existing set to recover untouched progress. New notes receive all five identities in the same atomic batch as their content. Development/build/test commands do not apply these migrations to remote databases.
+Import/content metadata requires [`0009`](../migrations/0009_anki_text_import.sql) and requested enrichment requires [`0010`](../migrations/0010_requested_enrichment.sql). Migration [`0011`](../migrations/0011_imported_study_progress.sql) adds imported baselines, progress options, suspension and burial. To recover untouched progress on notes imported before this migration, reimport into their existing set. Development/build/test commands do not apply these migrations to remote databases.
 
 Migration [`0012`](../migrations/0012_study_set_settings.sql) adds the profile's daily new-word limit and study time zone. Apply it before deploying the updated queue/profile code.
 

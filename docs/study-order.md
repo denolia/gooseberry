@@ -1,38 +1,52 @@
 # Study order, daily limits, and reviews
 
-This describes the implemented flow. See the [revision state](study-flow-revision-plan.md) for deployment requirements and the manual handoff.
+## Study order at a glance
+
+1. **Due exercises come first.** The queue orders eligible Learning, Review and Relearning cards by due time across all selected sets, earliest first. **Repeat due only** includes just these cards.
+2. **New exercises follow.** Each set ranks eligible cards by type (recognition → production → typing → word forms → example recall), then by note position. With multiple sets, take the first card from each set, then the second from each, and so on.
+3. **The current prompt stays in place.** When the browser fetches more cards, newly due exercises move ahead of waiting New cards. [Undo](study-undo.md) gives resumed prompts priority.
+
+### Why a word can repeat in one session
+
+Each exercise has its own schedule. Showing any card marks its note as seen. Until the next 2 am in the study time zone, the queue skips recognition, production and typing for that note **only if the next card is in Review or Relearning**. New and Learning cards can still appear, as can word forms and examples.
+
+For example, choose **Ok** on recognition at 12:00 and production at 12:01. Even after typing at 12:02 and word forms at 12:03, recognition is due at 12:10 and production at 12:11. Both are Learning steps. The [reviewer](../src/components/review/ReviewSession.tsx) labels New cards **Learning** and all three scheduled states **Repeating**.
 
 ## Independent exercises and saved introductions
 
-Each vocabulary note owns five stable exercise identities:
+The [template registry](../src/lib/review/templates.ts) defines which exercises a note can offer.
 
-| Exercise        | Prompt → answer                     | Required content       |
-| --------------- | ----------------------------------- | ---------------------- |
-| Recognition     | Source word → translation           | Source and translation |
-| Production      | Translation → source word           | Source and translation |
-| Type the source | Translation → typed source word     | Source and translation |
-| Word forms      | Source word → forms                 | Source and forms       |
-| Example recall  | Translated example → source example | Both example sentences |
+| Exercise        | Prompt → answer                     | Note kinds             | Required content       |
+| --------------- | ----------------------------------- | ---------------------- | ---------------------- |
+| Recognition     | Source → translation                | Word, phrase, sentence | Source and translation |
+| Production      | Translation → source                | Word, phrase, sentence | Source and translation |
+| Type the source | Translation → typed source          | Word, phrase           | Source and translation |
+| Word forms      | Source → forms                      | Word                   | Source and forms       |
+| Example recall  | Translated example → source example | Word, phrase           | Selected complete pair |
 
-Each exercise has independent FSRS memory, due time, and native review history. Missing content hides only dependent exercises and preserves their identities/history. A basic note offers three exercises; a complete note can offer five.
+A new note starts with recognition. Saving it unlocks production. Once both have saved progress, the remaining types unlock **together** where available. Forms and examples do not require a typing grade. All introductions can happen on the same day. The server checks [prerequisites](../src/db/studyPolicy.ts) before batching and again on submission.
 
-A genuinely new note starts with recognition. Saving it unlocks production; saving production unlocks typing, forms, and examples, in that order. Introductions can happen on the same day. These are server prerequisites, enforced before queue batching/exclusions and on submission. A missing/paused recognition cannot introduce an unseen word through optional content. Existing studied/imported directions retain their schedules even if an earlier type has never been studied. History and imported baselines preserve progress across projection rebuilds.
+Missing content pauses only dependent exercises and preserves their IDs and history. Previously studied exercises keep their schedules even when an earlier direction is untouched. For example, an [Anki import](anki-personal-export-analysis.md) can have progress on recognition and typing while ordinary production is still New. In that case a typing review can be followed immediately by a production introduction.
 
 ## Shared queue and returning exercises
 
 `/study` handles one, selected, or all owned sets across language pairs. Due-only excludes New exercises while retaining due Learning/Review/Relearning. Existing single-set URLs remain supported.
 
-Queues reconcile identities/projections, then apply ownership, content, suspension/burial, introduction prerequisites, due time, allowances, and exposure before LIMIT. Scheduled work is globally earliest-due-first. Learning steps do not get an extra priority over overdue reviews. New work follows fair rounds of each set's eligible introduction/word order. Stable set/card tie breakers and ranking before exclusions keep refills predictable.
+The [server queue](../src/db/reviewRepo.ts) repairs missing or outdated FSRS projections for existing cards. Before ranking, it checks ownership, note kind and content, suspension, burial, prerequisites, due time, allowance and exposure. Learning steps have no special priority over overdue reviews.
 
-Twenty is a network batch size. The client refills when five cards remain, or when the remaining scheduled buffer is low. Newly due scheduled cards move ahead of waiting New cards, preserving the active prompt. Refreshes run at the next due time, on focus, and at the day boundary. A post-save refill requested during an older fetch runs after that fetch, so unlocked siblings do not wait for a later timer.
+The server ranks New and scheduled cards separately within each set by [exercise type](../src/lib/review/policy.ts), note position, note ID and card ID. For scheduled cards, this rank only breaks due-time ties. Set ID and card ID break any remaining ties. The server ranks candidates before skipping excluded IDs and returns up to 20 cards per request.
+
+The [browser](../src/lib/review/queue.ts) refills when five or fewer cards remain or the scheduled buffer runs low. It appends incoming New cards after buffered New cards, preserving their order. Refreshes also run at the next due time, on focus and at the day boundary. A post-save refill requested during an older fetch runs after that fetch.
 
 The FSRS adapter uses 90% desired retention, 1- and 10-minute learning steps, a 10-minute relearning step, and no interval fuzz. New exercises have Ok (Good); Simple mode maps No/Yes to Again/Good, and Full mode exposes all four ratings. Typed comparison gives feedback; the learner chooses the rating. Future exercises are never pulled forward merely to fill a batch.
 
 ## Exposure and the shared 2 am day
 
-Every displayed card attempts to record note exposure in the background. Recognition, production, and typing in Review/Relearning defer after any earlier exposure since resolved 2 am in the effective study zone. New/Learning and forms/examples bypass the gate but still record exposure. This permits 10-minute Learning returns while sensitive Again/Relearning returns wait until the next study day. FSRS due dates remain unchanged.
+Exposure starts when the prompt appears, even without a grade. It follows the note ID across sets and sessions. Separately saved copies of the same text have independent exposure. Deferral leaves FSRS due dates unchanged.
 
-Prompts, typing, revealing, rating and advancement never wait for exposure confirmation. Server queue filtering and a local buffer guard protect future candidates; already-buffered cross-device displays remain best effort. Prefetch alone records nothing. See [exposure behavior and persistence](native-review-architecture.md#exposure-and-the-2-am-reset).
+For a note unseen today, the [server](../src/db/studyExposurePolicy.ts) selects at most one due recognition, production or typing card in Review/Relearning, even if several appear in the library's ready count. It picks the earliest due card, breaking ties in that type order. If the browser already has that card, the server skips it without substituting another card from the group.
+
+Prefetch alone records nothing. On display, the browser immediately filters waiting cards and late refills while recording exposure in the background. A card already buffered in another tab or device can still appear. See [exposure behavior and persistence](native-review-architecture.md#exposure-and-the-2-am-reset).
 
 Exposure, allowances, rewards and streaks share one day context. The default zone is UTC. PostgreSQL moves nonexistent spring 2 am past the gap and uses the later ambiguous fall 2 am. A requested zone change takes effect at the current day's next boundary; the transition day ends at the new zone's next 2 am and can be short. Earlier activity dates/zones are immutable. Travel can repeat a date (counts merge) or skip one (calendar streak continuity breaks).
 
