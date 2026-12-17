@@ -36,7 +36,7 @@ The [server queue](../src/db/reviewRepo.ts) repairs missing or outdated FSRS pro
 
 The server ranks New and scheduled cards separately within each set by [exercise type](../src/lib/review/policy.ts), note position, note ID and card ID. For scheduled cards, this rank only breaks due-time ties. Set ID and card ID break any remaining ties. The server ranks candidates before skipping excluded IDs and returns up to 20 cards per request.
 
-The [browser](../src/lib/review/queue.ts) refills when five or fewer cards remain or the scheduled buffer runs low. It appends incoming New cards after buffered New cards, preserving their order. Refreshes also run at the next due time, on focus and at the day boundary. A post-save refill requested during an older fetch runs after that fetch.
+The [browser](../src/lib/review/queue.ts) refills when five or fewer cards remain or the scheduled buffer runs low. It appends incoming New cards after buffered New cards, preserving their order. While a card is active, the browser also checks for cards at the next due time, on focus and at the day boundary. These checks stop when the session is complete. A post-save refill requested during an older fetch runs after that fetch.
 
 The FSRS adapter uses 90% desired retention, 1- and 10-minute learning steps, a 10-minute relearning step, and no interval fuzz. New exercises have Ok (Good); Simple mode maps No/Yes to Again/Good, and Full mode exposes all four ratings. Typed comparison gives feedback; the learner chooses the rating. Future exercises are never pulled forward merely to fill a batch.
 

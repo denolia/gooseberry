@@ -109,6 +109,16 @@
   text-align: end;
 }
 
+.studyControls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.studyControls > :only-child {
+  grid-column: 1 / -1;
+}
+
 .undoButton {
   display: inline-flex;
   flex: 0 0 auto;
@@ -131,7 +141,7 @@
 }
 
 .undoButton:disabled,
-.revealButton:disabled {
+.panelAction:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -139,11 +149,6 @@
 .undoButton:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.undoRecovery {
-  display: flex;
-  justify-content: center;
 }
 
 .languagePair {
@@ -433,7 +438,7 @@
   white-space: pre-wrap;
 }
 
-.revealButton {
+.panelAction {
   display: flex;
   width: 100%;
   min-height: 4rem;
@@ -447,9 +452,10 @@
   cursor: pointer;
   font: inherit;
   font-weight: 650;
+  text-align: center;
 }
 
-.revealButton:hover,
+.panelAction:hover,
 .primaryButton:hover {
   background: var(--accent-strong);
 }
@@ -736,13 +742,8 @@
   }
 
   .exerciseLabel {
-    order: 1;
     flex-basis: 100%;
     text-align: start;
-  }
-
-  .exerciseMeta .undoButton {
-    margin-inline-start: auto;
   }
 
   .sessionHeader {
@@ -787,5 +788,11 @@
     bottom: calc(
       1rem + var(--bottom-panel-height, env(safe-area-inset-bottom, 0px))
     );
+  }
+}
+
+@media (max-width: 480px) {
+  .fullRatings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

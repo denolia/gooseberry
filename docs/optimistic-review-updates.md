@@ -14,11 +14,14 @@ day per set. See [study order and daily limits](study-order.md).
 
 Refill responses merge against the live queue. Scheduled exercises move ahead
 of waiting new exercises, while the displayed prompt remains stable. The
-session refreshes when the next scheduled repetition is due and on window
-focus, including while the completion screen is visible.
-It also refills when five scheduled exercises remain, even if the queue still
+browser also refills when five scheduled exercises remain, even if the queue still
 contains many new exercises, to keep the rest of the due backlog ahead of new
 material.
+
+While a prompt is active, the browser checks for more cards when a repetition
+becomes due, the window regains focus or a new study day begins. These checks
+stop on the completion screen. Undo resumes the session, and opening study
+again loads a fresh queue.
 
 Queue-refill requests exclude:
 
@@ -31,10 +34,10 @@ These exclusions prevent a card from appearing twice while its database write
 is still in flight.
 
 New sibling exercises become eligible only after their prerequisite introduction
-is saved. If a save requests a refill while an older queue fetch is in flight,
-the client runs that refill after the older fetch finishes. This prevents an
-empty response from before the save from hiding newly unlocked siblings until
-the next scheduled repetition.
+is saved. If the queue is empty while an introduction is saving, the browser
+checks for unlocked exercises after the save before showing completion. If a
+refill is already in flight, the browser runs that check when it finishes.
+Late saves of repetitions leave a completed session closed.
 
 ## Answering a card
 

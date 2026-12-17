@@ -126,7 +126,9 @@ export function ReviewSession({
   const activity = useStudyActivity(studyDay);
   const { addReview, startSave, completeSave, failSave } = activity;
   const cardsRef = useRef<ReviewCard[]>([]);
-  const pendingReviewsRef = useRef(new Map<string, ReviewSubmission>());
+  const pendingReviewsRef = useRef(
+    new Map<string, { studyCardId: string; introduction: boolean }>(),
+  );
   const failedReviewsRef = useRef<ReviewSubmission[]>([]);
   const ignoredCardIdsRef = useRef(new Set<string>());
   const scheduledReviewsRef = useRef(new Map<string, string>());
@@ -139,6 +141,7 @@ export function ReviewSession({
   const audioButtonRef = useRef<HTMLButtonElement | null>(null);
   const shownAt = useRef(0);
   const card = cards[0] ?? null;
+  const reviewing = status === "authenticated" && card !== null;
 
   const updateCards = useCallback((nextCards: ReviewCard[]) => {
     cardsRef.current = nextCards;
@@ -352,7 +355,15 @@ export function ReviewSession({
       } finally {
         loadingQueueRef.current = false;
         if (replace) setLoading(false);
-        else setLoadingMore(false);
+        else {
+          // An empty queue isn't final while a first answer can unlock siblings.
+          const waitingForIntroduction =
+            cardsRef.current.length === 0 &&
+            Array.from(pendingReviewsRef.current.values()).some(
+              (review) => review.introduction,
+            );
+          setLoadingMore(waitingForIntroduction);
+        }
         // A saved introduction may unlock siblings after this fetch started.
         // Do not lose that refill just because an older request was in flight.
         if (queueRefreshPendingRef.current) {
@@ -376,9 +387,12 @@ export function ReviewSession({
   });
 
   const sendReview = useCallback(
-    async (submission: ReviewSubmission) => {
+    async (submission: ReviewSubmission, introduction = false) => {
       if (cancelledReviewsRef.current.has(submission.reviewId)) return;
-      pendingReviewsRef.current.set(submission.reviewId, submission);
+      pendingReviewsRef.current.set(submission.reviewId, {
+        studyCardId: submission.studyCardId,
+        introduction,
+      });
       startSave(submission.reviewId);
 
       try {
@@ -421,7 +435,11 @@ export function ReviewSession({
             : [...current, submission],
         );
       } finally {
-        if (shouldRefillReviewQueue(cardsRef.current)) {
+        const remaining = cardsRef.current;
+        const refill = remaining.length
+          ? shouldRefillReviewQueue(remaining)
+          : introduction;
+        if (refill && !cancelledReviewsRef.current.has(submission.reviewId)) {
           void loadCards();
         }
       }
@@ -450,7 +468,7 @@ export function ReviewSession({
   }, [loadCards, router, status]);
 
   useEffect(() => {
-    if (!nextDueAt || status !== "authenticated") return;
+    if (!reviewing || !nextDueAt) return;
     const timeout = setTimeout(
       () => {
         if (loadingQueueRef.current) {
@@ -465,21 +483,20 @@ export function ReviewSession({
       ),
     );
     return () => clearTimeout(timeout);
-  }, [loadCards, nextDueAt, status]);
+  }, [loadCards, nextDueAt, reviewing]);
 
   useEffect(() => {
+    if (!reviewing) return;
     const refresh = () => {
-      if (status === "authenticated") {
-        void renewExposure();
-        void loadCards();
-      }
+      void renewExposure();
+      void loadCards();
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [loadCards, renewExposure, status]);
+  }, [loadCards, renewExposure, reviewing]);
 
   useEffect(() => {
-    if (!studyDay || status !== "authenticated") return;
+    if (!reviewing || !studyDay) return;
     const timer = setTimeout(
       () => {
         const visible =
@@ -494,7 +511,7 @@ export function ReviewSession({
       ),
     );
     return () => clearTimeout(timer);
-  }, [studyDay, loadCards, renewExposure, status]);
+  }, [studyDay, loadCards, renewExposure, reviewing]);
 
   const revealAnswer = useCallback(() => {
     if (!card || undoRequestRef.current) return;
@@ -545,11 +562,10 @@ export function ReviewSession({
       setError(null);
       shownAt.current = performance.now();
       window.scrollTo({ top: 0, behavior: "instant" });
-      void sendReview(submission);
+      const introduction = isNewState(card.state.state);
+      void sendReview(submission, introduction);
 
-      if (
-        shouldRefillReviewQueue(remainingCards, !isNewState(card.state.state))
-      ) {
+      if (shouldRefillReviewQueue(remainingCards, !introduction)) {
         void loadCards();
       }
     },
@@ -580,7 +596,8 @@ export function ReviewSession({
     if (!failed) return;
     ignoredCardIdsRef.current.add(failed.studyCardId);
     updateFailedReviews((current) => current.slice(1));
-    if (shouldRefillReviewQueue(cardsRef.current)) void loadCards();
+    const remaining = cardsRef.current;
+    if (remaining.length && shouldRefillReviewQueue(remaining)) void loadCards();
   }, [loadCards, updateFailedReviews]);
 
   const undoLastAnswer = useCallback(async () => {
@@ -850,9 +867,6 @@ export function ReviewSession({
             {t("reviewSession.loadingReview")}
           </span>
         </div>
-        {undoCount > 0 && (
-          <div className={styles.undoRecovery}>{undoButton}</div>
-        )}
         {failureToast}
       </>
     );
@@ -889,7 +903,18 @@ export function ReviewSession({
 
   if (!card) {
     return (
-      <>
+      <BottomPanelLayout
+        className={styles.reviewLayout}
+        label={t("reviewSession.studyControls")}
+        panel={
+          <div className={styles.studyControls}>
+            {undoCount > 0 && undoButton}
+            <Link className={styles.panelAction} href="/anki">
+              {t("reviewSession.backToSets")}
+            </Link>
+          </div>
+        }
+      >
         <div className={styles.complete}>
           <span className={styles.completeMark} aria-hidden="true">
             ✓
@@ -922,16 +947,12 @@ export function ReviewSession({
             </p>
           )}
           {activitySummary}
-          {undoCount > 0 && undoButton}
           <Link className={styles.textLink} href="/profile">
             {t("studyScope.settings")}
           </Link>
-          <Link className={styles.primaryButton} href="/anki">
-            {t("reviewSession.backToSets")}
-          </Link>
         </div>
         {failureToast}
-      </>
+      </BottomPanelLayout>
     );
   }
 
@@ -961,9 +982,9 @@ export function ReviewSession({
     />
   ) : null;
 
-  const actions = !revealed ? (
+  const answerControls = !revealed ? (
     <button
-      className={styles.revealButton}
+      className={styles.panelAction}
       onClick={revealAnswer}
       disabled={undoPending}
       autoFocus={!template.requiresTyping}
@@ -1023,7 +1044,12 @@ export function ReviewSession({
     <BottomPanelLayout
       className={styles.reviewLayout}
       label={t("reviewSession.studyControls")}
-      panel={actions}
+      panel={
+        <div className={styles.studyControls}>
+          {undoButton}
+          {answerControls}
+        </div>
+      }
     >
       <div className={styles.session}>
         <header className={styles.sessionHeader}>
@@ -1065,7 +1091,6 @@ export function ReviewSession({
               {t(REVIEW_STATE_MESSAGES[card.state.state])}
             </p>
             <p className={styles.exerciseLabel}>{t(template.labelKey)}</p>
-            {undoButton}
           </div>
           <div className={styles.promptSide}>
             <div

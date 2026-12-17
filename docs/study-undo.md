@@ -1,9 +1,11 @@
 # Undo during study
 
 Every rating and New-card Ok in the current open study session can be undone,
-one at a time, newest first. There is no fixed step limit. Undo is available in
-the exercise toolbar and on the completion screen. Ctrl/Cmd+Z invokes it outside
-editable fields; input fields retain their native text undo.
+one at a time, newest first. There is no fixed step limit. Undo appears before
+the answer controls in the bottom panel. On the completion screen, Undo
+appears before **Back to sets** in the same panel if there are answers to undo.
+The loading screen omits the button. Ctrl/Cmd+Z still works during
+loading and outside editable fields. Input fields retain their native text undo.
 
 Undo returns the exercise with its answer revealed and the submitted text
 restored. An interrupted exercise keeps its draft and presentation permission.

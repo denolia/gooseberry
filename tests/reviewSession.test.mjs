@@ -83,6 +83,14 @@ function text(tree) {
   return tree && typeof tree === "object" ? text(tree.props?.children) : "";
 }
 
+function panel(tree) {
+  return nodes(
+    tree,
+    (node) =>
+      node.type === "section" && node.props["aria-label"] === "Study controls",
+  );
+}
+
 const nextTick = () => new Promise((resolve) => setImmediate(resolve));
 
 function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
@@ -622,6 +630,7 @@ test("due-only completion explains excluded introductions without suggesting the
   });
   const tree = await session.ready();
   assert.match(text(tree), /No more repetitions are due/);
+  assert.equal(text(panel(tree)), "Back to sets");
   assert.match(text(tree), /New exercises are excluded/);
   assert.doesNotMatch(text(tree), /daily new-word allowance/);
   assert.equal(
@@ -862,26 +871,54 @@ test("an answer submitted during a refill never returns from the old queue snaps
   );
 });
 
-test("a completion screen refreshes when the next scheduled repetition becomes due", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  let refills = 0;
-  const session = setup(t, [], ReviewMode.Simple, {
-    nextDueAt: new Date(Date.now() + 1000).toISOString(),
-    loadQueue: async () => {
-      refills++;
-      return { cards: [fixture] };
-    },
+test("a completed session stops checking for cards even if the last save finishes late", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date", "setTimeout"],
+    now: new Date("2026-11-10T01:59:58Z").getTime(),
   });
+  const nextDueAt = new Date(Date.now() + 1000).toISOString();
+  const saving = Promise.withResolvers();
+  const session = setup(t, [fixture], ReviewMode.Simple, {
+    saveReview: () => saving.promise,
+    loadQueue: () => ({ cards: [], nextDueAt }),
+  });
+  await session.ready();
+  session.key(" ");
+  session.render();
+  session.key("2");
   const complete = await session.ready();
+  assert.match(text(complete), /caught up/);
   assert.match(text(complete), /daily new-word allowance/);
   assert.match(text(complete), /Next review:/);
-  t.mock.timers.tick(1000);
-  await nextTick();
-  assert.equal(refills, 1);
-  assert.deepEqual(
-    nodes(await session.ready(), (node) => node.type === "h2").map(text),
-    [fixture.original],
-  );
+  assert.match(text(panel(complete)), /^Undo.*Back to sets$/);
+  assert.equal(undoButton(panel(complete)).props.disabled, false);
+  const requests = session.requests.length;
+  session.focus();
+  assert.equal(text(session.render()), text(complete));
+  saving.resolve({});
+  await session.ready();
+  t.mock.timers.tick(2000);
+  assert.equal(text(await session.ready()), text(complete));
+  assert.equal(session.requests.length, requests);
+});
+
+test("an empty refill before an introduction saves does not announce completion early", async (t) => {
+  const saving = Promise.withResolvers();
+  const recognition = { ...fixture, state: { state: FsrsCardState.New } };
+  const production = { ...recognition, id: "next", templateKey: "production" };
+  let saved = false;
+  const session = setup(t, [recognition], ReviewMode.Simple, {
+    saveReview: () => saving.promise,
+    loadQueue: () => ({ cards: saved ? [production] : [] }),
+  });
+  await session.ready();
+  session.key(" ");
+  session.render();
+  session.key(" ");
+  assert.match(text(await session.ready()), /Loading review/);
+  saved = true;
+  saving.resolve({});
+  assert.match(text(await session.ready()), /Production/);
 });
 
 test("a saved introduction refetches unlocked siblings after an older refill finishes", async (t) => {
@@ -1259,24 +1296,16 @@ test("study controls stay outside long card content and advancing returns to the
     { ...fixture, id: "next", original: "next word" },
   ]);
   let tree = await session.ready();
-  const panel = (view) =>
-    nodes(
-      view,
-      (node) =>
-        node.type === "section" &&
-        node.props["aria-label"] === "Study controls",
-    );
   assert.equal(panel(tree).length, 1);
-  assert.match(text(panel(tree)), /Show answer/);
+  assert.match(text(panel(tree)), /^Undo.*Show answer/);
   assert.doesNotMatch(
     text(nodes(tree, (node) => node.type === "article")),
-    /Show answer/,
+    /Undo|Show answer/,
   );
   session.key(" ");
   tree = session.render();
   assert.equal(panel(tree).length, 1);
-  assert.match(text(panel(tree)), /No/);
-  assert.match(text(panel(tree)), /Yes/);
+  assert.match(text(panel(tree)), /^Undo.*No.*Yes/);
   assert.equal(text(panel(tree)).includes(sample), false);
   assert(text(nodes(tree, (node) => node.type === "article")).includes(sample));
   assert.equal(
@@ -1606,7 +1635,9 @@ test("undo invalidates stale queue responses and removes siblings of a reverted 
   session.render();
   session.key(" ");
   let tree = await session.ready();
-  undoButton(tree).props.onClick();
+  assert.match(text(tree), /Loading review/);
+  assert.equal(undoButton(tree), undefined);
+  session.key("z", { ctrlKey: true });
   tree = await session.ready();
   finish({ cards: [sibling] });
   tree = await session.ready();
@@ -1696,7 +1727,8 @@ test("an acknowledged undo with newer external progress preserves the next exerc
 
 test("undoing an ignored failed save allows the corrected exercise back into later refills", async (t) => {
   let saves = 0;
-  const session = setup(t, [fixture], ReviewMode.Simple, {
+  const next = { ...fixture, id: "next", original: "next word" };
+  const session = setup(t, [fixture, next], ReviewMode.Simple, {
     saveReview: () => {
       if (saves++ === 0) throw new Error("Save unavailable");
     },
@@ -1714,7 +1746,7 @@ test("undoing an ignored failed save allows the corrected exercise back into lat
   undoButton(tree).props.onClick();
   tree = await session.ready();
   session.key("2");
-  await session.ready();
+  assert.match(text(await session.ready()), /next word/);
   session.focus();
   await session.ready();
   const lastQueue = session.requests
