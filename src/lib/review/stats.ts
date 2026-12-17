@@ -1,19 +1,14 @@
+import type { MessageKey } from "@/i18n/messages";
 import { FsrsCardState, type FsrsCardStateValue } from "@/lib/review/model";
 
 export type PlantReadinessStage = "seed" | "sprout" | "growing" | "ripe";
 
-export function reviewStateLabel(state: FsrsCardStateValue): string {
-  switch (state) {
-    case FsrsCardState.Learning:
-      return "Learning";
-    case FsrsCardState.Review:
-      return "Repeat";
-    case FsrsCardState.Relearning:
-      return "Relearning";
-    default:
-      return "New";
-  }
-}
+export const REVIEW_STATE_MESSAGES: Record<FsrsCardStateValue, MessageKey> = {
+  [FsrsCardState.New]: "wordSetManager.new",
+  [FsrsCardState.Learning]: "reviewSession.learning",
+  [FsrsCardState.Review]: "wordSetManager.review",
+  [FsrsCardState.Relearning]: "wordSetManager.relearning",
+};
 
 export function reviewCountLabel(reps: number): string {
   if (reps <= 0) return "Fresh";

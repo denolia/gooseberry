@@ -14,6 +14,7 @@ import { BookOpen, Leaf, Repeat2, Undo2, X } from "lucide-react";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
 import { BottomPanelLayout } from "@/components/ui/BottomPanelLayout";
 import { isNewState, reviewControls } from "@/lib/review/controls";
+import { REVIEW_STATE_MESSAGES } from "@/lib/review/stats";
 import { formatReviewInterval } from "@/lib/review/formatInterval";
 import type { FsrsCardStateValue, ReviewModeValue } from "@/lib/review/model";
 import { withAutomaticRetries } from "@/lib/review/retry";
@@ -1061,9 +1062,7 @@ export function ReviewSession({
               }`}
             >
               <PhaseIcon size={16} aria-hidden="true" />
-              {newCard
-                ? t("reviewSession.learning")
-                : t("reviewSession.repeating")}
+              {t(REVIEW_STATE_MESSAGES[card.state.state])}
             </p>
             <p className={styles.exerciseLabel}>{t(template.labelKey)}</p>
             {undoButton}

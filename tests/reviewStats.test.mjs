@@ -21,13 +21,6 @@ new Function("require", "exports", code)((name) => {
   throw new Error(`Unexpected dependency ${name}`);
 }, stats);
 
-test("review state labels use learner-facing language", () => {
-  assert.equal(stats.reviewStateLabel(FsrsCardState.New), "New");
-  assert.equal(stats.reviewStateLabel(FsrsCardState.Learning), "Learning");
-  assert.equal(stats.reviewStateLabel(FsrsCardState.Review), "Repeat");
-  assert.equal(stats.reviewStateLabel(FsrsCardState.Relearning), "Relearning");
-});
-
 test("new and elapsed cards are ready for review", () => {
   const now = new Date("2026-09-20T12:00:00.000Z");
   assert.equal(stats.isReadyForReview(FsrsCardState.New, null, now), true);

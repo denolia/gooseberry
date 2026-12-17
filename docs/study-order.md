@@ -10,7 +10,7 @@
 
 Each exercise has its own schedule. Showing any card marks its note as seen. Until the next 2 am in the study time zone, the queue skips recognition, production and typing for that note **only if the next card is in Review or Relearning**. New and Learning cards can still appear, as can word forms and examples.
 
-For example, choose **Ok** on recognition at 12:00 and production at 12:01. Even after typing at 12:02 and word forms at 12:03, recognition is due at 12:10 and production at 12:11. Both are Learning steps. The [reviewer](../src/components/review/ReviewSession.tsx) labels New cards **Learning** and all three scheduled states **Repeating**.
+For example, choose **Ok** on recognition at 12:00 and production at 12:01. Even after typing at 12:02 and word forms at 12:03, recognition is due at 12:10 and production at 12:11. Both return with the **Learning** label. The [reviewer](../src/components/review/ReviewSession.tsx) shows the current exercise's state as **New**, **Learning**, **Review** or **Relearning**.
 
 ## Independent exercises and saved introductions
 

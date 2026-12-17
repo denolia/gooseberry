@@ -334,6 +334,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "@/components/ui/SourceAudioButton": { SourceAudioButton },
       "@/components/ui/BottomPanelLayout": { BottomPanelLayout },
       "@/lib/review/controls": controls,
+      "@/lib/review/stats": loadSourceModule("src/lib/review/stats.ts"),
       "@/lib/review/queue": queue,
       "@/lib/review/scope": loadSourceModule("src/lib/review/scope.ts"),
       "@/lib/review/formatInterval": { formatReviewInterval: () => "1 day" },
@@ -412,6 +413,17 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     },
   };
 }
+
+test("the card shows its current FSRS state before reveal", async (t) => {
+  for (const [label, state] of Object.entries(FsrsCardState)) {
+    await t.test(label, async (t) => {
+      const session = setup(t, [{ ...fixture, state: { state } }]);
+      const tree = await session.ready();
+      const labels = nodes(tree, (node) => node.type === "p").map(text);
+      assert.ok(labels.includes(label), `Expected ${label} in ${labels}`);
+    });
+  }
+});
 
 test("each exercise shows its own prompt and reveals the expected answer", async (t) => {
   for (const template of templates.STUDY_CARD_TEMPLATES) {

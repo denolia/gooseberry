@@ -5,7 +5,7 @@ import {
   MessageError,
   errorFromResponse,
 } from "@/i18n/errors";
-import type { UiMessage, MessageKey } from "@/i18n/messages";
+import type { UiMessage } from "@/i18n/messages";
 import type { VocabularyNote } from "@/lib/vocabulary/note";
 
 import { useI18n } from "@/i18n/client";
@@ -24,6 +24,7 @@ import {
   missingEnrichmentFields,
 } from "@/lib/anki/enrichment";
 import type { FsrsCardStateValue } from "@/lib/review/model";
+import { REVIEW_STATE_MESSAGES } from "@/lib/review/stats";
 import styles from "./WordSetManager.module.css";
 
 interface WordSet {
@@ -74,13 +75,6 @@ function NotePreview({ item }: { item: WordSetItem }) {
 interface WordSetManagerProps {
   wordSetId: string;
 }
-
-const REVIEW_STATE_MESSAGES: Record<FsrsCardStateValue, MessageKey> = {
-  0: "wordSetManager.new",
-  1: "reviewSession.learning",
-  2: "wordSetManager.review",
-  3: "wordSetManager.relearning",
-};
 
 type DeckExportStage = "idle" | "working" | "ready" | "error";
 type ExportFormat = "apkg" | "csv";
