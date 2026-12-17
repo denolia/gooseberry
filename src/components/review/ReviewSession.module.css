@@ -604,8 +604,12 @@
 .loadingLeaf {
   color: var(--success);
   fill: color-mix(in srgb, var(--success) 24%, transparent);
-  transform-origin: 15% 85%;
-  animation: leafSway 4s ease-in-out infinite;
+  transform-origin: 50% 85%;
+  /* Keep the path relative to the leaf's resting position at any icon size. */
+  offset-anchor: 0 0;
+  offset-path: path("M -16 -4 Q 0 20 16 -12");
+  offset-rotate: 50deg;
+  animation: leafSway 3s ease-in-out infinite alternate;
 }
 
 .loadingLabel {
@@ -710,11 +714,12 @@
 }
 
 @keyframes leafSway {
-  0%,
-  100% {
+  from {
+    offset-distance: 0%;
     transform: rotate(-12deg);
   }
-  50% {
+  to {
+    offset-distance: 100%;
     transform: rotate(12deg);
   }
 }
@@ -723,6 +728,10 @@
   .loadingLeaf,
   .answerWrap {
     animation: none;
+  }
+
+  .loadingLeaf {
+    offset-path: none;
   }
 
   .ratingButton {
