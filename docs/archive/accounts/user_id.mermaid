@@ -1,4 +1,6 @@
+%% Outdated. Archived for reference. See ../../accounts/profiles-and-premium.md
 graph TB
+    archived["OUTDATED — Archived account model"]
     A[Google User ID<br/>providerAccountId<br/>e.g. 108123456789] -->|signIn callback| B[Database: app_user]
     B -->|Stored with| C[provider = 'google'<br/>provider_user_id = 108123456789]
     B -->|Generates| D[Internal UUID<br/>id = 'abc123-...'<br/>PRIMARY KEY]

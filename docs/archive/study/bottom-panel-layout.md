@@ -1,6 +1,10 @@
 # Fixed bottom controls
 
-[`BottomPanelLayout`](../src/components/ui/BottomPanelLayout.tsx) keeps controls at the bottom of the viewport while its page content scrolls normally. The study reviewer uses it for Show/Check answer and ratings. Reader controls can use the same component later.
+> **Outdated** · [Archive](../README.md)
+>
+> The Reader now uses the bottom panel too. See [review controls](../../study/sessions.md) and [Reader playback](../../reader/translation-and-playback.md).
+
+[`BottomPanelLayout`](../../../src/components/ui/BottomPanelLayout.tsx) keeps controls at the bottom of the viewport while its page content scrolls normally. The study reviewer uses it for Show/Check answer and ratings. Reader controls can use the same component later.
 
 ```tsx
 <BottomPanelLayout label="Reader controls" panel={readerControls}>

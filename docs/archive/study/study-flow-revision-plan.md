@@ -1,6 +1,10 @@
 # Study flow: implementation state
 
-All four revision steps were implemented by **12 November 2026**. This document records that rollout and its verification. See [study order](study-order.md) for the current queue rules and examples of same-session repeats.
+> **Outdated** · [Archive](../README.md)
+>
+> This checklist records a past rollout. See [study order](../../study/order.md) and [progress](../../study/progress.md) for current behavior.
+
+All four revision steps were implemented by **12 November 2026**. This document records that rollout and its verification. See [study order](../../study/order.md) for the current queue rules and examples of same-session repeats.
 
 ## Implementation checklist
 
@@ -15,7 +19,7 @@ A genuinely new note starts with recognition (source → target). Its first save
 
 Queues, counts, and submissions enforce saved prerequisites before batching or exclusions. Missing content, suspension, burial, and short batches cannot bypass them. Existing studied/imported exercises retain their progress. Native history and import baselines restore projections without inventing reviews. A refill requested during an older fetch runs after it finishes so newly unlocked siblings appear promptly.
 
-Implementation: [policy](../src/lib/review/policy.ts), [SQL prerequisites](../src/db/studyPolicy.ts), [scheduler repository](../src/db/reviewRepo.ts), [regressions](../tests/studyIntroduction.test.mjs).
+Implementation: [policy](../../../src/lib/review/policy.ts), [SQL prerequisites](../../../src/db/studyPolicy.ts), [scheduler repository](../../../src/db/reviewRepo.ts), [regressions](../../../tests/studyIntroduction.test.mjs).
 
 ## Step 2 — Exposure and immediate transitions
 
@@ -25,11 +29,11 @@ The note's `last_exposed_at` is the eligibility source. Minimal `study_exposure`
 
 Cross-device exclusion of already-buffered cards is best effort. A stale display still records actual exposure. A grade can create its missing presentation receipt without consulting prior exposure, while ownership, prerequisites, due/state, allowance, presentation consumption, and revision checks still protect saves. Confirmed exposure survives abandoned/failed grades. An unconfirmed ungraded display can be lost on close.
 
-Implementation: [day resolution](../src/db/studyDay.ts), [SQL gate](../src/db/studyExposurePolicy.ts), [persistence](../src/db/studyExposureRepo.ts), [client hook](../src/components/review/useStudyExposure.ts), [regressions](../tests/studyExposure.test.mjs).
+Implementation: [day resolution](../../../src/db/studyDay.ts), [SQL gate](../../../src/db/studyExposurePolicy.ts), [persistence](../../../src/db/studyExposureRepo.ts), [client hook](../../../src/components/review/useStudyExposure.ts), [regressions](../../../tests/studyExposure.test.mjs).
 
 ## Step 3 — One, selected, or all sets
 
-The shared [study page](../src/app/study/page.tsx) and [handlers](../src/lib/review/routes.ts) use the same scheduler for every scope:
+The shared [study page](../../../src/app/study/page.tsx) and [handlers](../../../src/lib/review/routes.ts) use the same scheduler for every scope:
 
 ```ts
 type StudyScope = { kind: "all" } | { kind: "sets"; setIds: string[] };
@@ -49,7 +53,7 @@ One candidate query applies ownership, content, suspension/burial, prerequisites
 
 The library has Study all, Repeat all, and Custom study alongside import/create actions. Custom study uses the native modal and searchable checkbox picker, lists all owned sets, preserves selection during search, and requires a nonempty selection. Cancel/Escape return focus to the trigger. The reviewer preserves scope/filter and the current prompt on refills, shows the current set/direction, and uses each card's source language for audio. Note UUIDs retain their schedules, exposure, and history in every scope. Identical text saved as separate notes remains independent.
 
-Implementation: [scope contract](../src/lib/review/scope.ts), [ownership](../src/db/studyScope.ts), [queue](../src/db/reviewRepo.ts), [library controls](../src/components/anki/StudyScopeActions.tsx), [dialog](../src/components/anki/CustomStudyDialog.tsx), [scope regressions](../tests/studyScopes.test.mjs).
+Implementation: [scope contract](../../../src/lib/review/scope.ts), [ownership](../../../src/db/studyScope.ts), [queue](../../../src/db/reviewRepo.ts), [library controls](../../../src/components/anki/StudyScopeActions.tsx), [dialog](../../../src/components/anki/CustomStudyDialog.tsx), [scope regressions](../../../tests/studyScopes.test.mjs).
 
 ## Step 4 — Leaves and durable activity
 
@@ -87,19 +91,19 @@ The library shows saved daily progress and an expandable history view. Heatmap i
 
 Successful saves invalidate readiness; displays invalidate only readiness. Review writes remain immediate because they update FSRS and unlock saved introductions. Activity refreshes are coalesced until pending saves settle and a one-second quiet period passes. Focus and rollover also refresh activity. The account-scoped client ledger projects UUID-keyed ratings over an authoritative baseline, cancels stale activity reads, and defers fresh reads while writes remain pending. A successful aggregate refresh replaces the projection and clears the ledger; retries never add another completion. Failed saves roll back only their provisional contribution. Server credit dates correct rollover attribution. Before the first activity snapshot, unknown existing totals remain unknown. Routine saves stay silent in the background, with no saving message, completion-heading swap, exit hold, or unload prompt. Buffered-card advancement never awaits saving. Failed saves retain a fixed Retry/Ignore notice; activity errors also appear outside document flow, so notices cannot push the card down. Ignoring an unconfirmed response does not undo a write that actually committed. The completion screen distinguishes due-only exclusions, exposure deferral, future due times, exhausted new-word allowances, and partial effort.
 
-Implementation: [migration/backfill](../migrations/0016_study_activity.sql), [activity repository](../src/db/studyActivityRepo.ts), [endpoint](../src/app/api/study/activity/route.ts), [query hook](../src/components/review/useStudyActivity.ts), [optimistic cache coordinator](../src/lib/review/activityCache.ts), [optimistic regressions](../tests/studyActivityCache.test.mjs), [history/progress](../src/components/review/StudyActivityPanel.tsx), [reviewer](../src/components/review/ReviewSession.tsx), [database regressions](../tests/studyActivity.test.mjs), [UI regressions](../tests/studyActivityPanel.test.mjs).
+Implementation: [migration/backfill](../../../migrations/0016_study_activity.sql), [activity repository](../../../src/db/studyActivityRepo.ts), [endpoint](../../../src/app/api/study/activity/route.ts), [query hook](../../../src/components/review/useStudyActivity.ts), [optimistic cache coordinator](../../../src/lib/review/activityCache.ts), [optimistic regressions](../../../tests/studyActivityCache.test.mjs), [history/progress](../../../src/components/review/StudyActivityPanel.tsx), [reviewer](../../../src/components/review/ReviewSession.tsx), [database regressions](../../../tests/studyActivity.test.mjs), [UI regressions](../../../tests/studyActivityPanel.test.mjs).
 
 ## Exercise and scheduling contract
 
-The [exercise table](study-order.md#independent-exercises-and-saved-introductions) lists the supported note kinds, required content and introduction prerequisites.
+The [exercise table](../../study/cards.md#exercise-types) lists the supported note kinds, required content and introduction prerequisites.
 
 Each exercise has independent FSRS memory/history. Missing content hides exercises without deleting identities. Typing comparison provides feedback; the learner chooses the rating. Forms, examples, and answer context can expose related content, so all displayed types contribute note exposure. Due work precedes New introductions. Learning/Review/Relearning use global due-time order without extra short-step priority. All-available never pulls future work forward.
 
 ## Deployment
 
-Apply **all of [0016_study_activity.sql](../migrations/0016_study_activity.sql)** before deploying step 4. A schema-only push omits its native-history backfill. The backfill is idempotent, includes only retained native reviews owned by the note owner, and resolves historical 2 am using the saved zone at migration time. Historical zone snapshots and deleted reviews are unavailable, so those credits are approximate/incomplete. Imports, source logs, and ungraded displays earn nothing.
+Apply **all of [0016_study_activity.sql](../../../migrations/0016_study_activity.sql)** before deploying step 4. A schema-only push omits its native-history backfill. The backfill is idempotent, includes only retained native reviews owned by the note owner, and resolves historical 2 am using the saved zone at migration time. Historical zone snapshots and deleted reviews are unavailable, so those credits are approximate/incomplete. Imports, source logs, and ungraded displays earn nothing.
 
-Earlier prerequisites remain: complete [0013](../migrations/0013_study_exposure.sql), including its exposure backfill, and intervening migrations. No external database was migrated during implementation.
+Earlier prerequisites remain: complete [0013](../../../migrations/0013_study_exposure.sql), including its exposure backfill, and intervening migrations. No external database was migrated during implementation.
 
 ## Separate follow-ups
 

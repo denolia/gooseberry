@@ -1,5 +1,9 @@
 # Native review architecture
 
+> **Outdated** · [Archive](../README.md)
+>
+> This design predates changes to review controls, history and export. See [cards](../../study/cards.md), [sessions](../../study/sessions.md) and [study order](../../study/order.md).
+
 ## Notes and exercise identities
 
 A user-owned `word_set` groups vocabulary under one language pair. A `word_set_item` holds the editable note content and its stable Anki export GUID. Each `study_card` is unique by item and template key. Words support all five templates, phrases omit forms, and sentences support only recognition and production.
@@ -12,7 +16,7 @@ A user-owned `word_set` groups vocabulary under one language pair. A `word_set_i
 | `word_forms`  | Source → word forms                 | Source and forms       |
 | `example`     | Translated example → source example | Selected complete pair |
 
-[The shared registry](../src/lib/review/templates.ts) defines these directions and availability for native study and APKG export. Empty fields hide only dependent exercises. All identities and histories remain intact, so restoring content resumes the same cards. Deleting a note cascades to its cards and reviews; separate activity receipts retain earned effort.
+[The shared registry](../../../src/lib/review/templates.ts) defines these directions and availability for native study and APKG export. Empty fields hide only dependent exercises. All identities and histories remain intact, so restoring content resumes the same cards. Deleting a note cascades to its cards and reviews; separate activity receipts retain earned effort.
 
 Imported and library-edited notes retain structured example pairs, including unmatched text. Study uses the complete pair selected by `study_example_index`, which defaults to the first complete pair on a new word or phrase. A null selection pauses example recall. Imported notes can retain an empty source or translation while awaiting an edit or explicit generation.
 
@@ -22,11 +26,11 @@ Library summaries distinguish words, available exercises and due exercises. Per-
 
 Each exercise has its own canonical `review_event` history and replaceable `fsrs_card_state` projection. Events record the learner, card UUID, rating, time and optional duration/source metadata; replay orders them by review time and sequence. Imported progress can also supply a durable `study_card_import_baseline`. Replay starts from that baseline and applies only native events; an exercise without starting progress or review history is new. Creating a card never fabricates reviews.
 
-[The versioned FSRS adapter](../src/lib/review/fsrs.ts) calculates rating previews and state transitions on the server. Imported progress preserves the current schedule through a versioned conversion. Subsequent ratings use Gooseberry's built-in settings. Imported suspension and unexpired burial exclude cards from queues, due counts and review submission. A rating updates only that exercise's schedule. Displaying the prompt can [defer other exercises on the same note](#exposure-and-the-2-am-reset).
+[The versioned FSRS adapter](../../../src/lib/review/fsrs.ts) calculates rating previews and state transitions on the server. Imported progress preserves the current schedule through a versioned conversion. Subsequent ratings use Gooseberry's built-in settings. Imported suspension and unexpired burial exclude cards from queues, due counts and review submission. A rating updates only that exercise's schedule. Displaying the prompt can [defer other exercises on the same note](#exposure-and-the-2-am-reset).
 
 Scheduled due reviews precede new exercises, globally earliest due first across the study scope. New notes start with recognition; its first saved introduction unlocks production, whose first saved introduction unlocks typing, forms, and example exercises. Within each set, New material uses that fixed type order, then note position; combined scopes take fair rounds from those streams with stable set/card tie breakers. Prerequisites are checked before batching/exclusions and again on submission; existing studied directions keep their own schedules even if an earlier type has never been studied. Canonical native history, imported studied baselines, and current projections preserve these decisions across cache rebuilds.
 
-Profile study settings default to 20 new words per day per set, resetting at resolved 2 am in the effective study time zone. Unseen notes need an available recognition card to enter the daily cohort; optional content alone cannot reserve a slot. Started words retain their unlocked siblings and due repetitions are uncapped by that allowance. See the [study-order walkthrough](study-order.md) and [revision checklist](study-flow-revision-plan.md#implementation-checklist).
+Profile study settings default to 20 new words per day per set, resetting at resolved 2 am in the effective study time zone. Unseen notes need an available recognition card to enter the daily cohort; optional content alone cannot reserve a slot. Started words retain their unlocked siblings and due repetitions are uncapped by that allowance. See the [study-order walkthrough](../../study/order.md) and [revision checklist](study-flow-revision-plan.md#implementation-checklist).
 
 ## Study scopes and routes
 
@@ -40,9 +44,9 @@ Profile study settings default to 20 new words per day per set, resetting at res
 
 Every displayed study card attempts to update its note's `last_exposed_at`, including ungraded or abandoned prompts. Prefetch and statistics reads do not. Only recognition, production and typing in Review/Relearning check that marker: any exposure since the current study day's 2 am boundary defers them until the next boundary. New/Learning and forms/examples ignore this gate but still record exposure. A 10-minute Learning return remains available; a sensitive Relearning return after Again waits until the next study day. Only New shows Ok; grading controls are unchanged.
 
-[`studyDay.ts`](../src/db/studyDay.ts) resolves boundaries in the saved study time zone, defaulting to UTC. PostgreSQL moves a nonexistent spring 2 am past the gap and uses the later fall occurrence. Allowances, rewards and streaks share this boundary. Time-zone changes take effect at the current day’s next boundary; immutable activity snapshots preserve earlier attribution. Travel can repeat or skip a credited calendar date; repeated dates merge, and skipped dates break streak continuity. Exposure eligibility uses the note UUID; separately saved duplicate words remain independent.
+[`studyDay.ts`](../../../src/db/studyDay.ts) resolves boundaries in the saved study time zone, defaulting to UTC. PostgreSQL moves a nonexistent spring 2 am past the gap and uses the later fall occurrence. Allowances, rewards and streaks share this boundary. Time-zone changes take effect at the current day’s next boundary; immutable activity snapshots preserve earlier attribution. Travel can repeat or skip a credited calendar date; repeated dates merge, and skipped dates break streak continuity. Exposure eligibility uses the note UUID; separately saved duplicate words remain independent.
 
-[`studyExposurePolicy.ts`](../src/db/studyExposurePolicy.ts) filters before the queue limit and selects at most one due sensitive sibling per note before exclusions. Earliest due wins, with recognition/production/typing and UUID tie breakers. Forms/examples and initial-learning cards are retained. Ready counts apply the exposure gate to individual cards; these are a snapshot, not a forecast of how many will remain after further exposures. Effective availability is the latest of FSRS due, burial expiry and applicable exposure reset; the stored FSRS due date is unchanged.
+[`studyExposurePolicy.ts`](../../../src/db/studyExposurePolicy.ts) filters before the queue limit and selects at most one due sensitive sibling per note before exclusions. Earliest due wins, with recognition/production/typing and UUID tie breakers. Forms/examples and initial-learning cards are retained. Ready counts apply the exposure gate to individual cards; these are a snapshot, not a forecast of how many will remain after further exposures. Effective availability is the latest of FSRS due, burial expiry and applicable exposure reset; the stored FSRS due date is unchanged.
 
 ```mermaid
 flowchart TD
@@ -72,7 +76,7 @@ Study mode hides the global site header, retaining a compact set/language strip 
 
 Only the type-in answer field requests disabled autocomplete, autocorrection, capitalization, spellchecking and writing suggestions. These are browser/keyboard hints; device settings can override them. See the [HTML writing-suggestions specification](https://html.spec.whatwg.org/multipage/interaction.html#writing-suggestions).
 
-The browser prefetches exercises and saves ratings in the background. A local exposure map filters late refill responses. Focus and the 2 am timer refresh the visible prompt's exposure and queue availability independently. Exposure errors do not affect the interface; failed grade writes retain their existing retry/ignore toast. Pending writes live only in memory; see [review request handling and durability](optimistic-review-updates.md). Synthetic pronunciation is a separate user action.
+The browser prefetches exercises and saves ratings in the background. A local exposure map filters late refill responses. Focus and the 2 am timer refresh the visible prompt's exposure and queue availability independently. Exposure errors do not affect the interface; failed grade writes retain their existing retry/ignore toast. Pending writes live only in memory; see [review request handling and durability](../../study/sessions.md). Synthetic pronunciation is a separate user action.
 
 ## Session undo
 
@@ -85,11 +89,11 @@ review/activity receipts remain; active replay, prerequisites, allowances and
 activity totals exclude cancellations. Undo atomically restores the projection
 and grants a replacement presentation, preserving actual exposure. Grade and undo
 writes share a note lock and revision guards; stale retries cannot resurrect an
-answer. See [study undo](study-undo.md) for details and manual verification.
+answer. See [study undo](../../study/undo.md) for details and manual verification.
 
 ## Import and content edits
 
-[APKG import](anki-import.md) publishes notes, all five card identities and eligible converted progress in one atomic batch. Progress import defaults on, with editable source-template matches and study timezone. Due dates, intervals and counters carry over only to matching exercise types; additional modes start new. Valid source FSRS memory is reused, or SM2 interval/ease estimate it. Private source tables retain original notes/cards, schedules, review logs and collection/preset configuration separately from native events.
+[APKG import](../../vocabulary/anki-import.md) publishes notes, all five card identities and eligible converted progress in one atomic batch. Progress import defaults on, with editable source-template matches and study timezone. Due dates, intervals and counters carry over only to matching exercise types; additional modes start new. Valid source FSRS memory is reused, or SM2 interval/ease estimate it. Private source tables retain original notes/cards, schedules, review logs and collection/preset configuration separately from native events.
 
 Reimport can seed untouched existing exercises, but a native event, projection or prior baseline prevents replacement. Undo deletes only notes created by that import; progress attached to preexisting notes remains. Deleting a projection or replaying after a scheduler-version change retains the imported baseline.
 
@@ -101,17 +105,17 @@ APKG export writes one Gooseberry note with applicable sibling templates. Its hi
 
 ## Database requirements
 
-Migration `0005` establishes review tables and recognition identities. Migration [`0008_multi_exercise_study_cards.sql`](../migrations/0008_multi_exercise_study_cards.sql) backfills the other directions while preserving existing recognition UUIDs, events and schedules. After the [0018 backfill](study-card-content-plan.md#migration-commands), [note writes](../src/db/writeStudyCards.ts) create missing identities allowed by the note kind. Queue and statistics reads only [repair FSRS projections](../src/db/reviewProjectionRepo.ts) for existing cards.
+Migration `0005` establishes review tables and recognition identities. Migration [`0008_multi_exercise_study_cards.sql`](../../../migrations/0008_multi_exercise_study_cards.sql) backfills the other directions while preserving existing recognition UUIDs, events and schedules. After the [0018 backfill](study-card-content-plan.md#migration-commands), [note writes](../../../src/db/writeStudyCards.ts) create missing identities allowed by the note kind. Queue and statistics reads only [repair FSRS projections](../../../src/db/reviewProjectionRepo.ts) for existing cards.
 
-Import/content metadata requires [`0009`](../migrations/0009_anki_text_import.sql) and requested enrichment requires [`0010`](../migrations/0010_requested_enrichment.sql). Migration [`0011`](../migrations/0011_imported_study_progress.sql) adds imported baselines, progress options, suspension and burial. To recover untouched progress on notes imported before this migration, reimport into their existing set. Development/build/test commands do not apply these migrations to remote databases.
+Import/content metadata requires [`0009`](../../../migrations/0009_anki_text_import.sql) and requested enrichment requires [`0010`](../../../migrations/0010_requested_enrichment.sql). Migration [`0011`](../../../migrations/0011_imported_study_progress.sql) adds imported baselines, progress options, suspension and burial. To recover untouched progress on notes imported before this migration, reimport into their existing set. Development/build/test commands do not apply these migrations to remote databases.
 
-Migration [`0012`](../migrations/0012_study_set_settings.sql) adds the profile's daily new-word limit and study time zone. Apply it before deploying the updated queue/profile code.
+Migration [`0012`](../../../migrations/0012_study_set_settings.sql) adds the profile's daily new-word limit and study time zone. Apply it before deploying the updated queue/profile code.
 
-Migration [`0013`](../migrations/0013_study_exposure.sql) adds the note timestamp and authorization receipts. Apply the complete SQL before deploying this reviewer; a schema-only push omits the backfill. The backfill uses only retained native reviews belonging to the note's owner, across every card type. Historical ungraded displays are unavailable and imported source reviews do not mark exposure.
+Migration [`0013`](../../../migrations/0013_study_exposure.sql) adds the note timestamp and authorization receipts. Apply the complete SQL before deploying this reviewer; a schema-only push omits the backfill. The backfill uses only retained native reviews belonging to the note's owner, across every card type. Historical ungraded displays are unavailable and imported source reviews do not mark exposure.
 
 ## Leaves, activity and streaks
 
-Migration [0016](../migrations/0016_study_activity.sql) adds `study_activity` and deferred time-zone preferences. Apply its complete SQL before deploying; the idempotent native-history backfill is not included in a schema-only push. It uses the saved zone as an approximation where historical zone snapshots are unavailable and cannot recover deleted history. Imported logs and projection reconstruction earn nothing.
+Migration [0016](../../../migrations/0016_study_activity.sql) adds `study_activity` and deferred time-zone preferences. Apply its complete SQL before deploying; the idempotent native-history backfill is not included in a schema-only push. It uses the saved zone as an approximation where historical zone snapshots are unavailable and cannot recover deleted history. Imported logs and projection reconstruction earn nothing.
 
 Every successful native completion inserts one receipt keyed by the original review UUID in the same atomic batch as its event, FSRS projection, presentation consumption and renewed exposure. Receipts snapshot server acceptance time, credited calendar date, effective zone, exercise type and content UUIDs. Content attribution has no foreign keys, so deleting notes/sets preserves credit; deleting the account removes it. Both save APIs require stable review UUIDs and timestamps. New writes accept scheduler times up to 24 hours old or 5 minutes ahead; committed retries are recognized before this window and retain their original credited day.
 

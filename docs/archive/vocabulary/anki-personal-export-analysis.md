@@ -1,5 +1,9 @@
 # Personal Anki export: Suomen Mestari 1
 
+> **Outdated** · [Archive](../README.md)
+>
+> The dates and counts below describe a single personal export. See [Anki import](../../vocabulary/anki-import.md) for current behavior.
+
 Read-only inspection on 10 October 2026 of `FI - Suomen Mestari 1.apkg`. The file is a personal export with real progress, unlike the supplied shared deck. Neither archive is tracked in Git.
 
 | Data                            | Result                                                                                                          |
