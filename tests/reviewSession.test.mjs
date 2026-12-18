@@ -1058,63 +1058,52 @@ test("a completed session stops checking for cards even if the last save finishe
   assert.equal(session.requests.length, requests);
 });
 
-test("an empty refill before an introduction saves does not announce completion early", async (t) => {
+test("new exercises advance immediately but the next group waits for every save", async (t) => {
   const saving = Promise.withResolvers();
-  const recognition = { ...fixture, state: { state: FsrsCardState.New } };
-  const production = { ...recognition, id: "next", templateKey: "production" };
-  let saved = false;
-  const session = setup(t, [recognition], ReviewMode.Simple, {
-    saveReview: () => saving.promise,
-    loadQueue: () => ({ cards: saved ? [production] : [] }),
+  const first = { ...fixture, state: { state: FsrsCardState.New } };
+  const last = { ...first, id: "last", original: "talo" };
+  const next = { ...first, id: "next", original: "kirja" };
+  let refills = 0;
+  const session = setup(t, [first, last], ReviewMode.Simple, {
+    saveReview: ({ studyCardId }) =>
+      studyCardId === first.id ? saving.promise : {},
+    loadQueue: () => {
+      refills++;
+      return { cards: [next] };
+    },
   });
   await session.ready();
-  session.key(" ");
-  session.render();
-  session.key(" ");
-  assert.match(text(await session.ready()), /Loading review/);
-  saved = true;
+  const answer = async () => {
+    session.key(" ");
+    session.render();
+    session.key(" ");
+    return session.ready();
+  };
+  assert.match(text(await answer()), /talo/);
+  assert.match(text(await answer()), /Loading review/);
+  assert.equal(refills, 0);
   saving.resolve({});
-  assert.match(text(await session.ready()), /Production/);
+  assert.match(text(await session.ready()), /kirja/);
+  assert.equal(refills, 1);
 });
 
-test("a saved introduction refetches unlocked siblings after an older refill finishes", async (t) => {
-  let finishSave;
-  let finishRefill;
-  const saving = new Promise((resolve) => {
-    finishSave = resolve;
-  });
-  const waiting = new Promise((resolve) => {
-    finishRefill = resolve;
-  });
+test("finishing a group during a scheduled refill still loads the next group", async (t) => {
+  const waiting = Promise.withResolvers();
+  const first = { ...fixture, state: { state: FsrsCardState.New } };
+  const next = { ...first, id: "next", original: "talo" };
   let refills = 0;
-  const recognition = { ...fixture, state: { state: FsrsCardState.New } };
-  const production = {
-    ...recognition,
-    id: "production-card",
-    templateKey: "production",
-  };
-  const session = setup(t, [recognition], ReviewMode.Simple, {
-    saveReview: () => saving,
-    loadQueue: () => (++refills === 1 ? waiting : { cards: [production] }),
+  const session = setup(t, [first], ReviewMode.Simple, {
+    loadQueue: () => (++refills === 1 ? waiting.promise : { cards: [next] }),
   });
   await session.ready();
+  session.focus();
   session.key(" ");
   session.render();
   session.key(" ");
-  assert.equal(refills, 1);
-  finishSave({
-    state: { dueAt: new Date(Date.now() + 600_000).toISOString() },
-  });
   await nextTick();
-  assert.equal(refills, 1);
-  finishRefill({ cards: [] });
-  await nextTick();
+  waiting.resolve({ cards: [] });
+  assert.match(text(await session.ready()), /talo/);
   assert.equal(refills, 2);
-  const tree = await session.ready();
-  assert.match(text(tree), /Production/);
-  assert.deepEqual(nodes(tree, (node) => node.type === "h2").map(text), [
-    fixture.translation,
-  ]);
 });
 
 test("only the active prompt is authorized; showing a word removes mature siblings but keeps Learning and examples", async (t) => {
@@ -1766,7 +1755,42 @@ test("an uncertain undo freezes grading until the same reversal is confirmed by 
   assert.equal(undoButton(tree).props.disabled, true);
 });
 
-test("undo invalidates stale queue responses and removes siblings of a reverted introduction", async (t) => {
+test("Undo across groups restores the previous group and brings back the next draft after correction", async (t) => {
+  const last = {
+    ...fixture,
+    state: { state: FsrsCardState.New },
+    group: { number: 1, total: 2, firstWord: 1, lastWord: 3, previous: false },
+  };
+  const next = {
+    ...last,
+    id: "next",
+    templateKey: "type_answer",
+    group: { ...last.group, number: 2, firstWord: 4, lastWord: 5 },
+  };
+  const session = setup(t, [last], ReviewMode.Simple, {
+    development: true,
+    loadQueue: () => ({
+      cards: session.submissions.length > session.undos.length ? [next] : [],
+    }),
+  });
+  queueToggle(await session.ready()).props.onClick();
+  session.render();
+  session.key(" ");
+  session.render();
+  session.key(" ");
+  const input = (tree) => nodes(tree, (node) => node.type === "input")[0];
+  input(await session.ready()).props.onChange({
+    target: { value: "my draft" },
+  });
+  undoButton(session.render()).props.onClick();
+  const restored = await session.ready();
+  assert.equal(queueRows(restored).length, 1);
+  assert.match(text(queueRows(restored)[0]), /Recognition/);
+  session.key(" ");
+  assert.equal(input(await session.ready()).props.value, "my draft");
+});
+
+test("undo invalidates stale queue responses while loading the next group", async (t) => {
   let finish;
   let loads = 0;
   const initial = { ...fixture, state: { state: FsrsCardState.New } };
@@ -1910,7 +1934,7 @@ test("undoing an ignored failed save allows the corrected exercise back into lat
     .at(-1);
   assert(
     !new URL(lastQueue.url, "https://gooseberry.test").searchParams
-      .getAll("exclude")
+      .getAll("skip")
       .includes(fixture.id),
   );
   assert.equal(session.submissions.length, 2);

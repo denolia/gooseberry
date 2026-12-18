@@ -28,7 +28,9 @@ export function shouldRefillReviewQueue(
   cards: QueueCard[],
   answeredScheduledCard = false,
 ): boolean {
-  if (cards.length <= 5) return true;
+  // Refill scheduled reviews early. The server already returns all available
+  // new exercises for the current group in practice order.
+  if (!cards.length) return true;
   const scheduledCount = cards.filter(
     (card) => card.state.state !== FsrsCardState.New,
   ).length;

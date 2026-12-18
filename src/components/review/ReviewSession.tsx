@@ -30,6 +30,7 @@ import {
   mergeReviewQueue,
   shouldRefillReviewQueue,
 } from "@/lib/review/queue";
+import type { NewWordGroup } from "@/lib/review/policy";
 import type { StudyDay } from "@/lib/review/exposure";
 import {
   studySearchParams,
@@ -62,6 +63,7 @@ type RatingPreview = {
 };
 
 export type ReviewCard = StudyContent & {
+  group?: NewWordGroup;
   presentationId?: string;
   resuming?: boolean;
   id: string;
@@ -269,12 +271,19 @@ export function ReviewSession({
       }
 
       const currentCards = replace ? [] : cardsRef.current;
+      const pending = Array.from(pendingReviewsRef.current.values());
+      // The next group is determined by saved answers. Keep studying buffered
+      // cards immediately, but wait at the boundary for out-of-order saves.
+      if (
+        !currentCards.length &&
+        pending.some((review) => review.introduction)
+      ) {
+        setLoadingMore(true);
+        return;
+      }
       const exclusions = new Set([
         ...currentCards.map(({ id }) => id),
-        ...Array.from(
-          pendingReviewsRef.current.values(),
-          ({ studyCardId }) => studyCardId,
-        ),
+        ...pending.map(({ studyCardId }) => studyCardId),
       ]);
       // A failed answer is out of rotation until Retry or Undo. Unlike a
       // buffered card, it must not prevent the next group from loading.
@@ -384,7 +393,7 @@ export function ReviewSession({
         loadingQueueRef.current = false;
         if (replace) setLoading(false);
         else {
-          // An empty queue isn't final while a first answer can unlock siblings.
+          // An older request may have finished during the last save.
           const waitingForIntroduction =
             cardsRef.current.length === 0 &&
             Array.from(pendingReviewsRef.current.values()).some(
@@ -392,8 +401,6 @@ export function ReviewSession({
             );
           setLoadingMore(waitingForIntroduction);
         }
-        // A saved introduction may unlock siblings after this fetch started.
-        // Do not lose that refill just because an older request was in flight.
         if (queueRefreshPendingRef.current) {
           queueRefreshPendingRef.current = false;
           queueMicrotask(() => void loadQueue());
@@ -463,11 +470,11 @@ export function ReviewSession({
             : [...current, submission],
         );
       } finally {
-        const remaining = cardsRef.current;
-        const refill = remaining.length
-          ? shouldRefillReviewQueue(remaining)
-          : introduction;
-        if (refill && !cancelledReviewsRef.current.has(submission.reviewId)) {
+        if (
+          introduction &&
+          !cardsRef.current.length &&
+          !cancelledReviewsRef.current.has(submission.reviewId)
+        ) {
           void loadCards();
         }
       }
@@ -624,10 +631,7 @@ export function ReviewSession({
     if (!failed) return;
     ignoredCardIdsRef.current.add(failed.studyCardId);
     updateFailedReviews((current) => current.slice(1));
-    const remaining = cardsRef.current;
-    if (remaining.length && shouldRefillReviewQueue(remaining))
-      void loadCards();
-  }, [loadCards, updateFailedReviews]);
+  }, [updateFailedReviews]);
 
   const undoLastAnswer = useCallback(async () => {
     if (undoRunningRef.current) return;
@@ -718,6 +722,7 @@ export function ReviewSession({
       setUndoCount(historyRef.current.length);
       const restored = {
         ...result.card,
+        group: entry.card.group,
         presentationId: result.exposure.id,
         resuming: true,
       };
@@ -726,12 +731,16 @@ export function ReviewSession({
           typedAnswer: entry.typedAnswer,
           revealed: true,
         });
-      // The undone introduction can invalidate waiting siblings. Fetch them
-      // again after their prerequisites are saved, retaining any typed draft.
+      // Crossing a group boundary puts the next group back on the server.
+      // Keep interrupted drafts, scheduled work and the rest of this group.
       const waiting = cardsRef.current.filter(
         (candidate) =>
           candidate.id !== restored.id &&
-          candidate.wordSetItemId !== restored.wordSetItemId,
+          (result.resumable === false ||
+            !restored.group ||
+            !candidate.group ||
+            (candidate.group.number === restored.group.number &&
+              candidate.group.previous === restored.group.previous)),
       );
       presentedCardIdRef.current = null;
       clearExposure();

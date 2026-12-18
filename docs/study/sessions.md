@@ -28,8 +28,9 @@ its preview.
 ## How answers are saved
 
 You can start the next loaded exercise immediately. Progress updates while the
-previous answer saves, then adjusts to the confirmed totals. The reviewer checks
-for more exercises before finishing.
+previous answer saves, then adjusts to the confirmed totals. At the end of a
+[group of three](order.md#groups-of-three), the reviewer waits for pending
+new answers to save before requesting the next group.
 
 After three automatic retries, a failed save removes its provisional credit
 and offers two choices.
