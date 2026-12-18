@@ -1,5 +1,35 @@
-.reviewLayout {
+.reviewLayout,
+.inspecting {
   --bottom-panel-content-width: 900px;
+}
+
+.queueToggle {
+  min-height: 2rem;
+  border: 0;
+  padding-block: 0.25rem;
+  background: none;
+  color: color-mix(in srgb, var(--accent) 78%, var(--foreground));
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.queueToggle:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 68rem) {
+  .inspecting {
+    --queue-width: clamp(24rem, 34vw, 32rem);
+    padding-inline-end: calc(var(--queue-width) + 1rem);
+  }
+}
+
+@media (max-width: 67.99rem) {
+  .inspecting .session {
+    min-height: auto;
+  }
 }
 
 .session,

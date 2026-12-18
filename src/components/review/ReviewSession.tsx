@@ -9,7 +9,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { BookOpen, Leaf, Repeat2, Undo2, X } from "lucide-react";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
 import { BottomPanelLayout } from "@/components/ui/BottomPanelLayout";
@@ -40,6 +47,8 @@ import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
 import { useStudyActivity } from "./useStudyActivity";
 import { StudyActivitySummary } from "./StudyActivityPanel";
 
+const StudyQueueInspector = lazy(() => import("./StudyQueueInspector"));
+
 type Rating = 1 | 2 | 3 | 4;
 
 type RatingPreview = {
@@ -49,7 +58,7 @@ type RatingPreview = {
   state: number;
 };
 
-type ReviewCard = StudyContent & {
+export type ReviewCard = StudyContent & {
   presentationId?: string;
   resuming?: boolean;
   id: string;
@@ -61,7 +70,11 @@ type ReviewCard = StudyContent & {
   targetLang: string;
   original: string;
   translation: string;
-  state: { state: FsrsCardStateValue; dueAt?: string };
+  state: {
+    state: FsrsCardStateValue;
+    dueAt?: string;
+    lastReviewAt?: string | null;
+  };
   ratings: RatingPreview[];
 };
 
@@ -88,10 +101,12 @@ export function ReviewSession({
   scope,
   filter = "all_available",
   reviewMode,
+  canInspectQueue = false,
 }: {
   scope: StudyScope;
   filter?: StudyFilter;
   reviewMode: ReviewModeValue;
+  canInspectQueue?: boolean;
 }) {
   const scopeSearch = studySearchParams(scope, filter).toString();
   const { t } = useI18n();
@@ -99,6 +114,7 @@ export function ReviewSession({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextDueAt, setNextDueAt] = useState<string | null>(null);
@@ -858,6 +874,34 @@ export function ReviewSession({
     </aside>
   ) : null;
 
+  const inspectionEnabled = canInspectQueue && status === "authenticated";
+  const queueToggle = inspectionEnabled && (
+    <button
+      type="button"
+      className={styles.queueToggle}
+      aria-controls={queueOpen ? "study-queue" : undefined}
+      aria-expanded={queueOpen}
+      onClick={() => setQueueOpen((open) => !open)}
+    >
+      {t(queueOpen ? "studyQueue.close" : "studyQueue.open")}
+    </button>
+  );
+  const inspector = inspectionEnabled && queueOpen && (
+    <Suspense fallback={null}>
+      <StudyQueueInspector
+        cards={cards}
+        scope={scope}
+        filter={filter}
+        studyDay={studyDay}
+        loading={loading || loadingMore}
+        nextDueAt={nextDueAt}
+        exposureDeferredCount={exposureDeferredCount}
+        allowanceBlockedCount={allowanceBlockedCount}
+      />
+    </Suspense>
+  );
+  const layoutClass = inspector ? styles.inspecting : styles.reviewLayout;
+
   if (status === "loading" || loading || (!card && loadingMore)) {
     return (
       <>
@@ -867,6 +911,8 @@ export function ReviewSession({
             {t("reviewSession.loadingReview")}
           </span>
         </div>
+        {inspector && queueToggle}
+        {inspector}
         {failureToast}
       </>
     );
@@ -904,7 +950,7 @@ export function ReviewSession({
   if (!card) {
     return (
       <BottomPanelLayout
-        className={styles.reviewLayout}
+        className={layoutClass}
         label={t("reviewSession.studyControls")}
         panel={
           <div className={styles.studyControls}>
@@ -950,7 +996,9 @@ export function ReviewSession({
           <Link className={styles.textLink} href="/profile">
             {t("studyScope.settings")}
           </Link>
+          {queueToggle}
         </div>
+        {inspector}
         {failureToast}
       </BottomPanelLayout>
     );
@@ -1042,7 +1090,7 @@ export function ReviewSession({
 
   return (
     <BottomPanelLayout
-      className={styles.reviewLayout}
+      className={layoutClass}
       label={t("reviewSession.studyControls")}
       panel={
         <div className={styles.studyControls}>
@@ -1064,6 +1112,7 @@ export function ReviewSession({
                   : ""}
               {filter === "due_only" ? ` · ${t("studyScope.dueOnly")}` : ""}
             </p>
+            {queueToggle}
           </div>
           <div className={styles.headerHud}>{activitySummary}</div>
           <Link
@@ -1164,6 +1213,7 @@ export function ReviewSession({
           )}
         </article>
       </div>
+      {inspector}
       {failureToast}
     </BottomPanelLayout>
   );

@@ -300,7 +300,10 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     };
   }
   const jsx = (type, props) =>
-    type === BottomPanelLayout || type === StudyAnswer || type === StudyDetails
+    type === BottomPanelLayout ||
+    type === StudyAnswer ||
+    type === StudyDetails ||
+    type === Inspector
       ? type(props)
       : { type, props };
   const display = {
@@ -314,6 +317,18 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     "../src/components/review/StudyAnswer.tsx",
     display,
   );
+  const stats = loadSourceModule("src/lib/review/stats.ts");
+  const Inspector =
+    options.canInspectQueue &&
+    transpile("../src/components/review/StudyQueueInspector.tsx", {
+      ...display,
+      react: { memo: (component) => component },
+      "./StudyQueueInspector.module.css": display["./ReviewSession.module.css"],
+      "@/lib/review/model": { FsrsCardState },
+      "@/lib/review/policy": policy,
+      "@/lib/review/templates": templates,
+      "@/lib/review/stats": stats,
+    }).default;
   const retries = { withAutomaticRetries: (operation) => operation() };
   const exposureHook = transpile(
     "../src/components/review/useStudyExposure.ts",
@@ -325,7 +340,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
   const { ReviewSession } = transpile(
     "../src/components/review/ReviewSession.tsx",
     {
-      react,
+      react: { ...react, lazy: () => Inspector, Suspense: "suspense" },
       ...display,
       "./StudyAnswer": { StudyAnswer, StudyDetails },
       "lucide-react": {
@@ -342,7 +357,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "@/components/ui/SourceAudioButton": { SourceAudioButton },
       "@/components/ui/BottomPanelLayout": { BottomPanelLayout },
       "@/lib/review/controls": controls,
-      "@/lib/review/stats": loadSourceModule("src/lib/review/stats.ts"),
+      "@/lib/review/stats": stats,
       "@/lib/review/queue": queue,
       "@/lib/review/scope": loadSourceModule("src/lib/review/scope.ts"),
       "@/lib/review/formatInterval": { formatReviewInterval: () => "1 day" },
@@ -383,6 +398,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       const tree = ReviewSession({
         scope: options.scope ?? { kind: "sets", setIds: ["set-1"] },
         filter: options.filter,
+        canInspectQueue: options.canInspectQueue,
         reviewMode,
       });
       audioRefs.forEach((ref) => (ref.current = null));
@@ -421,6 +437,134 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     },
   };
 }
+
+function toggleQueue(tree) {
+  const [toggle] = nodes(
+    tree,
+    (node) =>
+      node.type === "button" && node.props["aria-expanded"] !== undefined,
+  );
+  toggle.props.onClick();
+}
+
+function queueRows(tree) {
+  const [inspector] = nodes(
+    tree,
+    (node) => node.props["aria-label"] === "Study queue",
+  );
+  return nodes(inspector, (node) => node.type === "li");
+}
+
+test("the inspector explains each exercise without changing the draft or recording waiting cards", async (t) => {
+  const dueAt = "2026-03-20T10:10:00Z";
+  const fresh = { state: FsrsCardState.New, dueAt: "2001-01-01T00:00:00Z" };
+  const session = setup(
+    t,
+    [
+      {
+        ...fixture,
+        templateKey: "type_answer",
+        state: {
+          state: FsrsCardState.Learning,
+          dueAt,
+          lastReviewAt: "2026-03-20T10:00:00Z",
+        },
+      },
+      {
+        ...fixture,
+        id: "review",
+        state: { state: FsrsCardState.Review, dueAt },
+      },
+      {
+        ...fixture,
+        id: "retry",
+        templateKey: "word_forms",
+        state: { state: FsrsCardState.Relearning, dueAt },
+      },
+      { ...fixture, id: "first", state: fresh },
+      { ...fixture, id: "reverse", templateKey: "production", state: fresh },
+      { ...fixture, id: "example", templateKey: "example", state: fresh },
+    ],
+    ReviewMode.Simple,
+    { canInspectQueue: true },
+  );
+  let tree = await session.ready();
+  const initialRequests = session.requests.length;
+  assert.equal(queueRows(tree).length, 0);
+  const input = (view) => nodes(view, (node) => node.type === "input")[0];
+  input(tree).props.onChange({ target: { value: "draft" } });
+  toggleQueue(tree);
+  tree = await session.ready();
+  const rows = queueRows(tree);
+  assert.equal(rows.length, 6);
+  assert.equal(rows[0].props["aria-current"], "step");
+  assert.match(text(rows[0]), /RU → FI/);
+  assert.match(
+    text(rows[0]),
+    /monikko.*Type the source.*Learning.*Next step due.*10:10.*Last review.*10:00/,
+  );
+  assert.match(text(rows[1]), /Review.*Interval ended/);
+  assert.doesNotMatch(text(rows[1]), /Last review/);
+  assert.match(text(rows[2]), /Relearning.*Retry due/);
+  assert.match(text(rows[3]), /New.*No earlier exercise required/);
+  assert.match(text(rows[4]), /Production.*Unlocked by recognition/);
+  assert.match(
+    text(rows[5]),
+    /Example recall.*Unlocked by recognition and production/,
+  );
+  assert.doesNotMatch(text(rows.slice(3)), /2001|Scheduled for|Interval ended/);
+  toggleQueue(tree);
+  tree = await session.ready();
+  assert.equal(input(tree).props.value, "draft");
+  assert.equal(queueRows(tree).length, 0);
+  assert.equal(session.requests.length, initialRequests);
+});
+
+test("the inspector follows exposure filtering, live refills, grading and Undo", async (t) => {
+  const active = {
+    ...fixture,
+    wordSetItemId: "note1",
+    state: { state: FsrsCardState.New },
+  };
+  const due = {
+    ...fixture,
+    id: "due",
+    original: "talo",
+    state: { state: FsrsCardState.Review },
+  };
+  const hidden = {
+    ...active,
+    id: "hidden",
+    templateKey: "production",
+    state: due.state,
+  };
+  const session = setup(
+    t,
+    [
+      active,
+      { ...active, id: "new", wordSetItemId: "note2", original: "kirja" },
+    ],
+    ReviewMode.Simple,
+    { canInspectQueue: true, loadQueue: () => ({ cards: [hidden, due] }) },
+  );
+  const order = (tree) =>
+    queueRows(tree).map((row) =>
+      text(nodes(row, (node) => node.type === "strong")[0]),
+    );
+  toggleQueue(await session.ready());
+  assert.deepEqual(order(session.render()), ["monikko", "kirja"]);
+  session.focus();
+  assert.deepEqual(order(await session.ready()), ["monikko", "talo", "kirja"]);
+  session.key(" ");
+  session.render();
+  session.key(" ");
+  const graded = await session.ready();
+  assert.deepEqual(order(graded), ["talo", "kirja"]);
+  undoButton(graded).props.onClick();
+  const restored = await session.ready();
+  assert.deepEqual(order(restored), ["monikko", "talo", "kirja"]);
+  assert.match(text(queueRows(restored)[1]), /Undo priority/);
+});
 
 test("the card shows its current FSRS state before reveal", async (t) => {
   for (const [label, state] of Object.entries(FsrsCardState)) {

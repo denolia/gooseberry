@@ -1,12 +1,15 @@
 # Study queue debugger
 
-> **Proposed** · 18 December 2026 · [Documentation](../README.md)
+> **Active** · [Documentation](../README.md)
 
-**Inspect queue (shows answers)** would explain why an exercise is on screen
-and what could come next. It would show only exercises loaded in this tab.
-Because source words can reveal answers, it would start closed. Proposed access
-is limited to signed-in users in development and admins in production,
-each viewing their own session.
+Choose **Inspect queue (shows answers)** in the study header or on the
+completion screen. The panel starts closed because the source word can reveal
+the answer. Signed-in users in development and admins in production can inspect
+their own session.
+
+**Now** is the exercise on screen. **Next** is the first waiting exercise.
+The count includes only exercises already loaded in this tab. The order can
+change after an answer, a refill or [Undo](undo.md).
 
 ## Example at 10:12
 
@@ -19,13 +22,15 @@ each viewing their own session.
 Choosing **Ok** for _talo_ at 10:00 unlocked production and scheduled another
 recognition step. That's why _talo_ appears twice.
 
-## What the panel would show
+## Reading the queue
 
-- The current selection, filter, loaded count and exercise order. Each row
-  would show the set, exercise state and due time or introduction rule.
-- Changes after an answer, a refill or [Undo](undo.md), including which
-  interrupted prompts take priority. Inspecting rows would leave progress,
-  typed answers and the [study order](order.md) unchanged.
-- When empty, whether more cards are loading or the session has ended, the next
-  known availability and any daily limits. The panel could explain a loaded
-  card's position, but couldn't tell why a particular absent card was skipped.
+- Scheduled exercises show their due time in the study time zone. New
+  exercises show which earlier exercises unlock them.
+- Expand a row to check its direction, [position and same-day repeat rules](order.md),
+  review times and IDs. **Undo priority** marks prompts resumed after Undo.
+- When available, the footer shows the next return and counts from the last
+  queue request. These counts cannot explain why a specific absent card was skipped.
+
+The panel loads on demand and reads the [reviewer's](../../src/components/review/ReviewSession.tsx)
+existing queue. Inspecting a row makes no study requests, records no exposure
+and leaves your typed answer and progress untouched.

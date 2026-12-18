@@ -2,8 +2,8 @@
 
 > **Active** · [Project overview](../README.md)
 
-Pages marked **Active** describe the current app and its maintenance. The
-[proposal](#proposal) and [archive](#archive) are listed separately.
+Pages marked **Active** describe the current app and its maintenance.
+The [archive](#archive) preserves older plans and designs.
 
 ## Study
 
@@ -12,6 +12,7 @@ Pages marked **Active** describe the current app and its maintenance. The
 - [Ratings, keyboard shortcuts and failed saves](study/sessions.md)
 - [Undoing an answer](study/undo.md)
 - [Leaves, streaks, history and the 2 am reset](study/progress.md)
+- [Inspecting the study queue](study/queue-debugger.md) for development and admin sessions
 
 ## Vocabulary and Anki
 
@@ -34,10 +35,6 @@ Pages marked **Active** describe the current app and its maintenance. The
 - [Database migrations, verification and rollback](maintenance/migrations.md)
 - [Interface language and translation catalogs](maintenance/localization.md)
 - [Manual feature checks](maintenance/manual-checks.md)
-
-## Proposal
-
-**Proposed** · [Study queue debugger](study/queue-debugger.md)
 
 ## Archive
 
