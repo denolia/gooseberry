@@ -12,7 +12,7 @@ import {
 } from "../src/lib/review/model.ts";
 import * as templates from "../src/lib/review/templates.ts";
 
-function transpile(path, dependencies = {}) {
+function transpile(path, dependencies = {}, nodeEnv = "production") {
   const code = ts.transpileModule(
     readFileSync(new URL(path, import.meta.url), "utf8"),
     {
@@ -24,12 +24,15 @@ function transpile(path, dependencies = {}) {
     },
   ).outputText;
   const exports = {};
-  new Function("require", "exports", code)((name) => {
+  const require = (name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
     if (name in dependencies) return dependencies[name];
     throw new Error(`Unexpected dependency ${name}`);
-  }, exports);
+  };
+  new Function("require", "exports", "process", code)(require, exports, {
+    env: { NODE_ENV: nodeEnv },
+  });
   return exports;
 }
 
@@ -318,9 +321,9 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
     display,
   );
   const stats = loadSourceModule("src/lib/review/stats.ts");
-  const Inspector =
-    options.canInspectQueue &&
-    transpile("../src/components/review/StudyQueueInspector.tsx", {
+  const Inspector = transpile(
+    "../src/components/review/StudyQueueInspector.tsx",
+    {
       ...display,
       react: { memo: (component) => component },
       "./StudyQueueInspector.module.css": display["./ReviewSession.module.css"],
@@ -328,7 +331,8 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "@/lib/review/policy": policy,
       "@/lib/review/templates": templates,
       "@/lib/review/stats": stats,
-    }).default;
+    },
+  ).default;
   const retries = { withAutomaticRetries: (operation) => operation() };
   const exposureHook = transpile(
     "../src/components/review/useStudyExposure.ts",
@@ -346,6 +350,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "lucide-react": {
         BookOpen: "svg",
         Leaf: "svg",
+        ListOrdered: "svg",
         Repeat2: "svg",
         Undo2: "svg",
         X: "svg",
@@ -373,6 +378,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "./StudyActivityPanel": { StudyActivitySummary: () => null },
       "@/lib/review/templates": templates,
     },
+    options.development ? "development" : "production",
   );
 
   return {
@@ -398,7 +404,6 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       const tree = ReviewSession({
         scope: options.scope ?? { kind: "sets", setIds: ["set-1"] },
         filter: options.filter,
-        canInspectQueue: options.canInspectQueue,
         reviewMode,
       });
       audioRefs.forEach((ref) => (ref.current = null));
@@ -438,13 +443,12 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
   };
 }
 
-function toggleQueue(tree) {
-  const [toggle] = nodes(
+function queueToggle(tree) {
+  return nodes(
     tree,
     (node) =>
       node.type === "button" && node.props["aria-expanded"] !== undefined,
-  );
-  toggle.props.onClick();
+  )[0];
 }
 
 function queueRows(tree) {
@@ -454,6 +458,11 @@ function queueRows(tree) {
   );
   return nodes(inspector, (node) => node.type === "li");
 }
+
+test("production study sessions have no queue toggle", async (t) => {
+  const session = setup(t, [fixture]);
+  assert.equal(queueToggle(await session.ready()), undefined);
+});
 
 test("the inspector explains each exercise without changing the draft or recording waiting cards", async (t) => {
   const dueAt = "2026-03-20T10:10:00Z";
@@ -486,14 +495,18 @@ test("the inspector explains each exercise without changing the draft or recordi
       { ...fixture, id: "example", templateKey: "example", state: fresh },
     ],
     ReviewMode.Simple,
-    { canInspectQueue: true },
+    { development: true },
   );
   let tree = await session.ready();
   const initialRequests = session.requests.length;
   assert.equal(queueRows(tree).length, 0);
   const input = (view) => nodes(view, (node) => node.type === "input")[0];
   input(tree).props.onChange({ target: { value: "draft" } });
-  toggleQueue(tree);
+  const toggle = queueToggle(tree);
+  assert.equal(toggle.props["aria-label"], "Inspect queue (shows answers)");
+  assert.equal(toggle.props["aria-expanded"], false);
+  assert.equal(text(toggle), "");
+  toggle.props.onClick();
   tree = await session.ready();
   const rows = queueRows(tree);
   assert.equal(rows.length, 6);
@@ -516,7 +529,8 @@ test("the inspector explains each exercise without changing the draft or recordi
     /Example recall.*Unlocked by recognition and production/,
   );
   assert.doesNotMatch(text(rows.slice(3)), /2001|Scheduled for|Interval ended/);
-  toggleQueue(tree);
+  assert.equal(queueToggle(tree).props["aria-expanded"], true);
+  queueToggle(tree).props.onClick();
   tree = await session.ready();
   assert.equal(input(tree).props.value, "draft");
   assert.equal(queueRows(tree).length, 0);
@@ -548,13 +562,13 @@ test("the inspector follows exposure filtering, live refills, grading and Undo",
       { ...active, id: "new", wordSetItemId: "note2", original: "kirja" },
     ],
     ReviewMode.Simple,
-    { canInspectQueue: true, loadQueue: () => ({ cards: [hidden, due] }) },
+    { development: true, loadQueue: () => ({ cards: [hidden, due] }) },
   );
   const order = (tree) =>
     queueRows(tree).map((row) =>
       text(nodes(row, (node) => node.type === "strong")[0]),
     );
-  toggleQueue(await session.ready());
+  queueToggle(await session.ready()).props.onClick();
   assert.deepEqual(order(session.render()), ["monikko", "kirja"]);
   session.focus();
   assert.deepEqual(order(await session.ready()), ["monikko", "talo", "kirja"]);

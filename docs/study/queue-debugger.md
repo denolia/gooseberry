@@ -2,10 +2,10 @@
 
 > **Active** · [Documentation](../README.md)
 
-Choose **Inspect queue (shows answers)** in the study header or on the
-completion screen. The panel starts closed because the source word can reveal
-the answer. Signed-in users in development and admins in production can inspect
-their own session.
+In development, use the numbered-list button at the bottom left, just above
+the study controls, to open or close the queue. It also works on the completion
+screen. The queue starts closed because the source word can reveal the answer.
+The debugger is unavailable in production, including for admins.
 
 Row **1** highlights the current exercise. Row **2** shows what comes next.
 The count includes only exercises already loaded in this tab. The order can

@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { BookOpen, Leaf, Repeat2, Undo2, X } from "lucide-react";
+import { BookOpen, Leaf, ListOrdered, Repeat2, Undo2, X } from "lucide-react";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
 import { BottomPanelLayout } from "@/components/ui/BottomPanelLayout";
 import { isNewState, reviewControls } from "@/lib/review/controls";
@@ -47,7 +47,10 @@ import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
 import { useStudyActivity } from "./useStudyActivity";
 import { StudyActivitySummary } from "./StudyActivityPanel";
 
-const StudyQueueInspector = lazy(() => import("./StudyQueueInspector"));
+const StudyQueueInspector =
+  process.env.NODE_ENV === "development"
+    ? lazy(() => import("./StudyQueueInspector"))
+    : null;
 
 type Rating = 1 | 2 | 3 | 4;
 
@@ -101,12 +104,10 @@ export function ReviewSession({
   scope,
   filter = "all_available",
   reviewMode,
-  canInspectQueue = false,
 }: {
   scope: StudyScope;
   filter?: StudyFilter;
   reviewMode: ReviewModeValue;
-  canInspectQueue?: boolean;
 }) {
   const scopeSearch = studySearchParams(scope, filter).toString();
   const { t } = useI18n();
@@ -874,21 +875,22 @@ export function ReviewSession({
     </aside>
   ) : null;
 
-  const inspectionEnabled = canInspectQueue && status === "authenticated";
-  const queueToggle = inspectionEnabled && (
+  const Inspector = status === "authenticated" ? StudyQueueInspector : null;
+  const queueToggle = Inspector && (
     <button
       type="button"
       className={styles.queueToggle}
+      aria-label={t(queueOpen ? "studyQueue.close" : "studyQueue.open")}
       aria-controls={queueOpen ? "study-queue" : undefined}
       aria-expanded={queueOpen}
       onClick={() => setQueueOpen((open) => !open)}
     >
-      {t(queueOpen ? "studyQueue.close" : "studyQueue.open")}
+      <ListOrdered size={18} aria-hidden="true" />
     </button>
   );
-  const inspector = inspectionEnabled && queueOpen && (
+  const inspector = Inspector && queueOpen && (
     <Suspense fallback={null}>
-      <StudyQueueInspector
+      <Inspector
         cards={cards}
         scope={scope}
         filter={filter}
@@ -961,6 +963,7 @@ export function ReviewSession({
           </div>
         }
       >
+        {queueToggle}
         <div className={styles.complete}>
           <span className={styles.completeMark} aria-hidden="true">
             ✓
@@ -996,7 +999,6 @@ export function ReviewSession({
           <Link className={styles.textLink} href="/profile">
             {t("studyScope.settings")}
           </Link>
-          {queueToggle}
         </div>
         {inspector}
         {failureToast}
@@ -1099,6 +1101,7 @@ export function ReviewSession({
         </div>
       }
     >
+      {queueToggle}
       <div className={styles.session}>
         <header className={styles.sessionHeader}>
           <div className={styles.sessionInfo}>
@@ -1112,7 +1115,6 @@ export function ReviewSession({
                   : ""}
               {filter === "due_only" ? ` · ${t("studyScope.dueOnly")}` : ""}
             </p>
-            {queueToggle}
           </div>
           <div className={styles.headerHud}>{activitySummary}</div>
           <Link

@@ -44,9 +44,6 @@ export default async function StudyPage({
         key={search.toString()}
         {...selection}
         reviewMode={reviewMode}
-        canInspectQueue={
-          process.env.NODE_ENV === "development" || session.user.isAdmin
-        }
       />
     </main>
   );

@@ -4,19 +4,39 @@
 }
 
 .queueToggle {
-  min-height: 2rem;
-  border: 0;
-  padding-block: 0.25rem;
-  background: none;
-  color: color-mix(in srgb, var(--accent) 78%, var(--foreground));
-  font: inherit;
-  font-size: 0.875rem;
-  text-align: start;
+  position: fixed;
+  z-index: 9;
+  left: max(20px, env(safe-area-inset-left, 0px));
+  bottom: calc(var(--bottom-panel-height, 5.5rem) + 0.75rem);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  box-shadow: var(--shadow-soft);
   cursor: pointer;
 }
 
 .queueToggle:hover {
-  text-decoration: underline;
+  border-color: var(--accent);
+}
+
+.queueToggle[aria-expanded="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+.queueToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.queueToggle + .session {
+  padding-bottom: 3.5rem;
 }
 
 @media (min-width: 68rem) {
@@ -32,10 +52,12 @@
     display: flex;
     flex-direction: column;
     min-height: calc(100dvh - var(--bottom-panel-height));
+    padding-bottom: 3rem;
   }
 
   .inspecting .session {
     min-height: auto;
+    padding-bottom: 0;
   }
 }
 

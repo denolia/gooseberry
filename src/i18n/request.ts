@@ -6,8 +6,9 @@ import { detectUiLocale } from "./locale";
 import en from "../../messages/en.json";
 import ru from "../../messages/ru.json";
 
-// Keep inspector copy out of the catalogs sent to ordinary clients.
+// Keep inspector copy out of production client catalogs.
 const { studyQueue: _studyQueue, ...regularMessages } = en;
+const english = process.env.NODE_ENV === "development" ? en : regularMessages;
 
 export default getRequestConfig(async () => {
   const session = await auth();
@@ -16,10 +17,6 @@ export default getRequestConfig(async () => {
   const locale = session?.user?.id
     ? await getOrInitializeUserLocale(session.user.id, detected)
     : detected;
-  const english =
-    process.env.NODE_ENV === "development" || session?.user?.isAdmin
-      ? en
-      : regularMessages;
   // English is also the per-message fallback while a catalog is being extended.
   const messages =
     locale === "ru"

@@ -12,7 +12,7 @@ The [archive](#archive) preserves older plans and designs.
 - [Ratings, keyboard shortcuts and failed saves](study/sessions.md)
 - [Undoing an answer](study/undo.md)
 - [Leaves, streaks, history and the 2 am reset](study/progress.md)
-- [Inspecting the study queue](study/queue-debugger.md) for development and admin sessions
+- [Inspecting the study queue in development](study/queue-debugger.md)
 
 ## Vocabulary and Anki
 
