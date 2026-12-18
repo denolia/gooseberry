@@ -522,12 +522,7 @@ test("the inspector explains each exercise without changing the draft or recordi
   assert.match(text(rows[1]), /Review.*Interval ended/);
   assert.doesNotMatch(text(rows[1]), /Last review/);
   assert.match(text(rows[2]), /Relearning.*Retry due/);
-  assert.match(text(rows[3]), /New.*No earlier exercise required/);
-  assert.match(text(rows[4]), /Production.*Unlocked by recognition/);
-  assert.match(
-    text(rows[5]),
-    /Example recall.*Unlocked by recognition and production/,
-  );
+  assert.match(text(rows[3]), /New.*First practice/);
   assert.doesNotMatch(text(rows.slice(3)), /2001|Scheduled for|Interval ended/);
   assert.equal(queueToggle(tree).props["aria-expanded"], true);
   queueToggle(tree).props.onClick();

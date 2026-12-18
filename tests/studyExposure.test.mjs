@@ -142,7 +142,7 @@ test("migration backfill uses only the owner's native reviews, across all card t
   assert.equal(await marker(importedOnly), null);
 });
 
-test("direct activation respects the unseen cohort without capping unlocked siblings", async () => {
+test("all exercise types respect the daily word limit on direct activation", async () => {
   await profiles.updateUserPreferences({
     userId,
     reviewMode: "simple",
@@ -159,7 +159,7 @@ test("direct activation respects the unseen cohort without capping unlocked sibl
   await seedWordExercises(client, set.id);
   const [hidden] = (
     await client.query(
-      "SELECT id FROM study_card WHERE word_set_item_id=$1 AND template_key='recognition'",
+      "SELECT id FROM study_card WHERE word_set_item_id=$1 AND template_key='type_answer'",
       [item.id],
     )
   ).rows;

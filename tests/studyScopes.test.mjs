@@ -260,7 +260,7 @@ test("each selected set retains its own fixed daily allowance and exclusions can
   const a = await makeSet({ count: 3 });
   const b = await makeSet({ count: 3 });
   const first = await queue(selected(a, b));
-  assert.equal(first.length, 2);
+  assert.equal(first.length, 10);
   assert.equal(
     (
       await queue(selected(a, b), {
@@ -290,10 +290,14 @@ test("each selected set retains its own fixed daily allowance and exclusions can
   const cards = await queue();
   assert.deepEqual(
     cards.filter((c) => c.wordSetId === a.id).map((c) => c.templateKey),
-    ["production"],
+    ["production", "type_answer", "word_forms", "example"],
   );
   assert.deepEqual(
-    cards.filter((c) => c.wordSetId === b.id).map((c) => c.wordSetItemId),
+    [
+      ...new Set(
+        cards.filter((c) => c.wordSetId === b.id).map((c) => c.wordSetItemId),
+      ),
+    ],
     [b.items[0].id],
   );
 });
@@ -360,8 +364,9 @@ test("queue API rejects foreign, missing, empty and invalid scopes without falli
   assert.equal(duplicate.status, 200);
   assert.equal((await duplicate.json()).scope.setIds.length, 1);
   const cards = (await (await getQueue()).json()).cards;
-  assert.equal(cards.length, 1);
-  assert.equal(cards[0].wordSetId, owned.id);
+  assert(
+    cards.length > 0 && cards.every((card) => card.wordSetId === owned.id),
+  );
   await client.query("DELETE FROM word_set WHERE id=$1", [owned.id]);
   assert.equal((await getQueue(`?scope=sets&set=${owned.id}`)).status, 404);
 });

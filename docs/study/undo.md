@@ -17,8 +17,8 @@ session, one answer at a time, even across sets or the [2 am reset](progress.md#
 ## What changes
 
 Undo restores the previous schedule, including any imported progress. It also
-recalculates the new-word allowance, leaves and streaks. Undoing an introduction
-can lock later exercises until you save the prerequisite again.
+recalculates the new-word allowance, leaves and streaks. Other exercises on the same
+note keep their own schedules.
 
 The note still counts as seen today. You can correct the restored answer
 without making other deferred reviews available. Revealing an answer, typing

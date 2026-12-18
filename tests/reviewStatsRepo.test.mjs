@@ -79,7 +79,6 @@ function loadRepo(rows) {
         studySetCondition: expression,
         studyFilterCondition: expression,
       },
-      "@/db/studyPolicy": { studyCardIntroductionCondition: expression },
       "@/db/studyDay": { getStudyDay: async () => ({}) },
       "@/db/studyExposurePolicy": {
         studyExposureAllowedCondition: expression,

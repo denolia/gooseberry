@@ -23,16 +23,12 @@ type InspectorProps = {
 };
 
 function availabilityReason(
-  { state, templateKey }: ReviewCard,
+  { state }: ReviewCard,
   t: Translate,
   date: Intl.DateTimeFormat,
 ) {
   // A New card's initial timestamp is not a scheduled repetition.
-  if (state.state === FsrsCardState.New) {
-    if (templateKey === "recognition") return t("studyQueue.first");
-    if (templateKey === "production") return t("studyQueue.afterRecognition");
-    return t("studyQueue.afterBoth");
-  }
+  if (state.state === FsrsCardState.New) return t("studyQueue.unstudied");
   if (!state.dueAt) return t("wordSetManager.dueNow");
   const time = date.format(new Date(state.dueAt));
   switch (state.state) {

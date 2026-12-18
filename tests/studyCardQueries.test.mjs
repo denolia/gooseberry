@@ -141,13 +141,6 @@ function createFixture({ complete = true, empty = false } = {}) {
         studyWordAvailabilityCondition: () =>
           externalRequire("drizzle-orm").sql`true`,
       };
-    // Prerequisites and imported/native progress use genuine PostgreSQL in
-    // studyIntroduction.test.mjs; this fixture covers content and queue sorting.
-    if (name === "@/db/studyPolicy")
-      return {
-        studyCardIntroductionCondition: () =>
-          externalRequire("drizzle-orm").sql`true`,
-      };
     if (name === "@/db/studyDay")
       return {
         getStudyDay: async () => ({

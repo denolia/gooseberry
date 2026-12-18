@@ -21,17 +21,15 @@ The current prompt stays in place when new cards load. Newly due exercises move
 ahead of waiting introductions. [Undo](undo.md) gives interrupted prompts
 priority when they resume.
 
-## Unlocking new exercises
+## New exercises
 
-A new note starts with recognition. Saving that answer unlocks production.
-Once both directions have saved progress, typing, word forms and example recall
-unlock together wherever [the content allows](cards.md). They appear in that
-order, but forms and examples don't require a typing grade. These introductions
-can all happen on the same day.
+A new note starts with recognition. Production, typing, word forms and example
+recall follow wherever [the content allows](cards.md). Each exercise has its own
+schedule. You can continue with the other exercises if one is paused or if an
+earlier answer is still saving.
 
-[Imported progress](../vocabulary/anki-import.md) can satisfy these requirements.
-An already studied exercise keeps its own schedule even if an earlier direction
-is still New.
+[Imported progress](../vocabulary/anki-import.md) preserves the schedules of
+exercises you already studied.
 
 ## Why a word can repeat in one session
 
@@ -64,5 +62,5 @@ expire at the reset.
 
 - Each note uses one slot when its first answer is saved. Simply viewing it
   uses none. Notes without usable recognition don't take up slots.
-- Due exercises and unlocked exercises on started notes remain available even
+- Due exercises and new exercises on started notes remain available even
   at zero. Notes with imported study progress already count as started.

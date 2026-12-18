@@ -52,7 +52,6 @@ function loadRepo({
     comments: "",
     tags: "",
     introducedAt: new Date("2026-01-01T11:00:00.000Z"),
-    introductionAllowed: true,
     projection: null,
   };
   const query = (rows) => ({
@@ -211,9 +210,6 @@ function loadRepo({
       },
       "@/db/studyAllowance": {
         studyWordAvailabilityCondition: () => ({ op: "allowance" }),
-      },
-      "@/db/studyPolicy": {
-        studyCardIntroductionCondition: () => ({ op: "introduction" }),
       },
       "@/db/studyDay": {
         getStudyDay: async (_userId, instant) => ({

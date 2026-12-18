@@ -19,8 +19,7 @@ export function getStudyActivityTracker(client: QueryClient, userId: string) {
   return tracker;
 }
 
-// Only activity reads are coalesced. Review writes still run immediately so
-// scheduling and saved introduction prerequisites never wait for a batch.
+// Only activity reads are coalesced. Review writes still run immediately.
 class StudyActivityTracker {
   private readonly key: readonly string[];
   private baseline?: StudyActivity;

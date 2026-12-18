@@ -8,7 +8,6 @@ import { and, eq, sql } from "drizzle-orm";
 import { FsrsCardState, type FsrsCardStateValue } from "@/lib/review/model";
 import { ensureReviewProjections } from "@/db/reviewProjectionRepo";
 import { studyWordAvailabilityCondition } from "@/db/studyAllowance";
-import { studyCardIntroductionCondition } from "@/db/studyPolicy";
 import { getStudyDay } from "@/db/studyDay";
 import {
   effectiveReviewDueAt,
@@ -53,7 +52,6 @@ export async function getWordSetItemReviewStats(input: {
       cardCount: sql<number>`count(${studyCard.id})`,
       dueCount: sql<number>`count(${studyCard.id}) FILTER (
         WHERE ${availableStudyCardCondition(now)}
-          AND ${studyCardIntroductionCondition(input.userId)}
           AND ${studyExposureAllowedCondition(day)}
           AND ${studyWordAvailabilityCondition({ ...input, now })}
           AND (${fsrsCardState.studyCardId} IS NULL OR ${fsrsCardState.dueAt} <= ${now})
@@ -129,7 +127,6 @@ export async function getWordSetReviewStats(input: {
       dueCount: sql<number>`count(${studyCard.id}) FILTER (
         WHERE ${availableStudyCardCondition(input.now)}
           AND ${studyFilterCondition(input.filter)}
-          AND ${studyCardIntroductionCondition(input.userId)}
           AND ${studyExposureAllowedCondition(day)}
           AND ${studyWordAvailabilityCondition(input)}
           AND (${fsrsCardState.studyCardId} IS NULL OR ${fsrsCardState.dueAt} <= ${input.now})

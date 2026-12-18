@@ -12,14 +12,13 @@ const review = createActivatedReviewer(repo);
 const stats = load("@/db/reviewStatsRepo");
 const profiles = load("@/db/profileRepo");
 const userId = "11111111-1111-4111-8111-111111111111";
-const otherId = "22222222-2222-4222-8222-222222222222";
 const now = new Date("2026-10-11T12:00:00.000Z");
 
 beforeEach(async () => {
   await client.exec("TRUNCATE app_user CASCADE");
   await client.query(
-    "INSERT INTO app_user (id,provider,provider_user_id) VALUES ($1,'test','one'),($2,'test','two')",
-    [userId, otherId],
+    "INSERT INTO app_user (id,provider,provider_user_id) VALUES ($1,'test','one')",
+    [userId],
   );
 });
 after(() => fixture.close());
@@ -88,90 +87,42 @@ async function readyCount(set) {
   return item.dueCount;
 }
 
-test("fresh notes always start with recognition, regardless of position, limit, or exclusions", async () => {
-  const set = await makeSet(8);
-  const first = await queue(set, { limit: 3 });
-  assert.deepEqual(keys(first), Array(3).fill("recognition"));
-  assert.deepEqual(
-    first.map((card) => card.wordSetItemId),
-    set.items.slice(0, 3).map((item) => item.id),
-  );
-  const remaining = await queue(set, {
-    excludedStudyCardIds: first.map((card) => card.id),
-  });
-  assert.deepEqual(keys(remaining), Array(5).fill("recognition"));
-  assert.deepEqual(
-    await queue(set, {
-      excludedStudyCardIds: [...first, ...remaining].map((card) => card.id),
-    }),
-    [],
-  );
-  assert.equal(
-    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
-    0,
-  );
-});
-
-test("saved recognition unlocks production, then production unlocks the remaining types the same day", async () => {
+test("new exercises are ready together, even when a preceding exercise is paused", async () => {
   const set = await makeSet();
-  assert.equal(await readyCount(set), 1);
-  const [recognition] = await queue(set);
-  const reviewId = crypto.randomUUID();
-  const state = await answer(set, recognition, { reviewEventId: reviewId });
-  assert.equal(state.dueAt.toISOString(), "2026-10-11T12:10:00.000Z");
-  assert.deepEqual(
-    await answer(set, recognition, { reviewEventId: reviewId }),
-    state,
-  );
-  assert.deepEqual(keys(await queue(set)), ["production"]);
-  assert.equal(await readyCount(set), 1);
-  await answer(set, (await queue(set))[0]);
+  const cards = await queue(set);
+  assert.deepEqual(keys(cards), [
+    "recognition",
+    "production",
+    "type_answer",
+    "word_forms",
+    "example",
+  ]);
+  assert.equal(await readyCount(set), 5);
+  await client.query("UPDATE study_card SET is_suspended=true WHERE id=$1", [
+    cards[1].id,
+  ]);
+  await answer(set, cards[0]);
   assert.deepEqual(keys(await queue(set)), [
     "type_answer",
     "word_forms",
     "example",
   ]);
   assert.equal(await readyCount(set), 3);
-  assert.equal(
-    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
-    2,
-  );
-  const returning = await queue(set, { now: state.dueAt });
-  assert.equal(returning[0].id, recognition.id);
-  assert.equal(returning[0].state.state, 1);
+  await answer(set, cards[2]);
+  assert.deepEqual(keys(await queue(set)), ["word_forms", "example"]);
 });
 
-test("submission cannot bypass introduction prerequisites even with a known card UUID", async () => {
-  const set = await makeSet();
-  for (const key of ["production", "type_answer", "word_forms", "example"]) {
-    await assert.rejects(
-      answer(set, await cardFor(set, key)),
-      repo.ReviewCardNotDueError,
-    );
-  }
-  assert.equal(
-    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
-    0,
-  );
-  await answer(set, (await queue(set))[0]);
-  for (const key of ["type_answer", "word_forms", "example"]) {
-    await assert.rejects(
-      answer(set, await cardFor(set, key)),
-      repo.ReviewCardNotDueError,
-    );
-  }
-  assert.equal(
-    (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
-    1,
-  );
-});
-
-test("the prerequisite history survives projection loss without resetting cards or schedules", async () => {
+test("projection repair preserves each exercise’s progress and schedule", async () => {
   const set = await makeSet();
   const recognition = (await queue(set))[0];
   await answer(set, recognition);
   await client.exec("DELETE FROM fsrs_card_state");
-  assert.deepEqual(keys(await queue(set)), ["production"]);
+  assert.deepEqual(keys(await queue(set)), [
+    "production",
+    "type_answer",
+    "word_forms",
+    "example",
+  ]);
   const production = (await queue(set))[0];
   await answer(set, production);
   await client.exec("DELETE FROM fsrs_card_state");
@@ -211,8 +162,10 @@ test("notes missing recognition content do not occupy the daily cohort through o
     set.items[1].id,
   ]);
   const cards = await queue(set);
-  assert.deepEqual(keys(cards), ["recognition"]);
-  assert.equal(cards[0].wordSetItemId, set.items[2].id);
+  assert(
+    cards.length > 0 &&
+      cards.every((card) => card.wordSetItemId === set.items[2].id),
+  );
   const summaries = await stats.getWordSetItemReviewStats({
     userId,
     wordSetId: set.id,
@@ -242,29 +195,10 @@ test("suspending or burying recognition does not let optional siblings consume a
     second.id,
   ]);
   const cards = await queue(set);
-  assert.deepEqual(keys(cards), ["recognition"]);
-  assert.equal(cards[0].wordSetItemId, set.items[2].id);
-});
-
-test("a paused production prerequisite does not unlock later types, and restoring it retains IDs", async () => {
-  const set = await makeSet();
-  await answer(set, (await queue(set))[0]);
-  const production = (await queue(set))[0];
-  await client.query("UPDATE study_card SET is_suspended=true WHERE id=$1", [
-    production.id,
-  ]);
-  assert.deepEqual(await queue(set), []);
-  assert.equal(await readyCount(set), 0);
-  await client.query("UPDATE study_card SET is_suspended=false WHERE id=$1", [
-    production.id,
-  ]);
-  assert.equal((await queue(set))[0].id, production.id);
-  await answer(set, production);
-  await client.query(
-    "UPDATE word_set_item SET word_details=jsonb_build_object('forms',jsonb_build_array()),study_example_index=NULL WHERE id=$1",
-    [set.items[0].id],
+  assert(
+    cards.length > 0 &&
+      cards.every((card) => card.wordSetItemId === set.items[2].id),
   );
-  assert.deepEqual(keys(await queue(set)), ["type_answer"]);
 });
 
 test("previously studied directions retain due priority even without recognition history", async () => {
@@ -294,18 +228,7 @@ test("previously studied directions retain due priority even without recognition
   );
 });
 
-test("progress belonging to another user cannot unlock a note's introductions", async () => {
-  const set = await makeSet();
-  await client.query(
-    `INSERT INTO fsrs_card_state (user_id,study_card_id,due_at,state,reps,scheduler_version)
-     SELECT $1,id,'2026-10-10',2,7,'ts-fsrs@5.4.2:gooseberry-v1'
-     FROM study_card WHERE word_set_item_id=$2`,
-    [otherId, set.items[0].id],
-  );
-  assert.deepEqual(keys(await queue(set)), ["recognition"]);
-});
-
-test("imported progress unlocks prerequisites, but untouched imported New baselines do not", async () => {
+test("an imported schedule survives practicing other new exercises and rebuilding projections", async () => {
   const set = await makeSet();
   const [job] = (
     await client.query(
@@ -337,7 +260,12 @@ test("imported progress unlocks prerequisites, but untouched imported New baseli
       [userId, card.id, job.id, key, fsrs.serializeFsrsState(state)],
     );
   }
-  assert.deepEqual(keys(await queue(set)), ["production"]);
+  assert.deepEqual(keys(await queue(set)), [
+    "production",
+    "type_answer",
+    "word_forms",
+    "example",
+  ]);
   await answer(set, (await queue(set))[0]);
   await client.exec("DELETE FROM fsrs_card_state");
   assert.deepEqual(keys(await queue(set)), [

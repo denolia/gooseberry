@@ -17,15 +17,15 @@ change after an answer, a refill or [Undo](undo.md).
 | -------- | ----- | ----------- | ------------------------------------ |
 | 1        | kirja | Recognition | Review due yesterday                 |
 | 2        | talo  | Recognition | Learning step due at 10:10           |
-| 3        | talo  | Production  | New exercise unlocked by recognition |
+| 3        | talo  | Production  | First practice                       |
 
-Choosing **Ok** for _talo_ at 10:00 unlocked production and scheduled another
-recognition step. That's why _talo_ appears twice.
+Choosing **Ok** for _talo_ at 10:00 scheduled another recognition step.
+Production is still new. That's why _talo_ appears twice.
 
 ## Reading the queue
 
 - Scheduled exercises show their due time in the study time zone. New
-  exercises show which earlier exercises unlock them.
+  exercises show **First practice**.
 - Expand a row to check its direction, [position and same-day repeat rules](order.md),
   review times and IDs. **Undo priority** marks prompts resumed after Undo.
 - When available, the footer shows the next return and counts from the last

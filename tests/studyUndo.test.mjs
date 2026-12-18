@@ -76,7 +76,7 @@ const snapshot = (at = now) => activity.getStudyActivity(userId, at);
 const queue = (set) =>
   repo.getDueReviewCards({ userId, wordSetId: set.id, now, limit: 50 });
 
-test("undo restores New state, removes credit and prerequisites, and survives projection loss and content deletion", async () => {
+test("undo restores New state, removes credit, and survives projection loss and content deletion", async () => {
   const set = await makeSet();
   const input = submission(set);
   await repo.recordReview(input);
@@ -102,7 +102,7 @@ test("undo restores New state, removes credit and prerequisites, and survives pr
     await activity.getStudyActivityCredit(userId, input.reviewEventId),
     null,
   );
-  assert(!(await queue(set)).some((card) => card.templateKey === "production"));
+  assert.equal((await queue(set))[0].id, input.studyCardId);
   assert.equal(
     (await client.query("SELECT count(*) FROM review_event")).rows[0].count,
     1,
@@ -192,7 +192,7 @@ test("undo cancels an activated, pending grade and repeated undo requests return
   await assert.rejects(repo.recordReview(input), repo.ReviewUndoneError);
 });
 
-test("a later sibling must be undone before its prerequisite; conflicts leave every table unchanged", async () => {
+test("a later answer on the same word must be undone first", async () => {
   const set = await makeSet();
   const recognition = submission(set);
   await repo.recordReview(recognition);
@@ -210,7 +210,7 @@ test("a later sibling must be undone before its prerequisite; conflicts leave ev
   assert.equal((await snapshot()).today.completions, 0);
   assert.deepEqual(
     (await queue(set)).map((card) => card.templateKey),
-    ["recognition"],
+    ["recognition", "production", "type_answer", "word_forms"],
   );
 });
 
@@ -340,17 +340,16 @@ test("undo preserves a native schedule earned in an earlier session", async () =
   );
 });
 
-test("undo of an unavailable unsaved prompt cannot grant an introduction or allowance bypass", async () => {
+test("undo of an unsaved exercise cannot bypass the word allowance", async () => {
   const set = await makeSet();
-  await assert.rejects(
-    undo(submission(set, "production")),
-    repo.ReviewWriteConflictError,
-  );
   await client.query(
     "INSERT INTO user_preference (user_id,new_words_per_day) VALUES ($1,0)",
     [userId],
   );
-  await assert.rejects(undo(submission(set)), repo.ReviewWriteConflictError);
+  await assert.rejects(
+    undo(submission(set, "production")),
+    repo.ReviewWriteConflictError,
+  );
   assert.equal(
     (await client.query("SELECT count(*) FROM study_review_undo")).rows[0]
       .count,
@@ -373,17 +372,6 @@ test("retrying an already completed undo acknowledges cancellation without resto
   assert.equal(retry.resumable, false);
   assert.deepEqual(retry.card.state, corrected);
   assert.equal((await snapshot()).today.completions, 1);
-});
-
-test("an old undo receipt cannot resume a sibling after its prerequisite has also been undone", async () => {
-  const set = await makeSet();
-  const recognition = submission(set);
-  await repo.recordReview(recognition);
-  const production = submission(set, "production");
-  await repo.recordReview(production);
-  await undo(production);
-  await undo(recognition);
-  assert.equal((await undo(production)).resumable, false);
 });
 
 test("the shared state writer preserves update-only grading and missing-projection restoration", async () => {

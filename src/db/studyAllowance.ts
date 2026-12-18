@@ -1,4 +1,4 @@
-import { and, isNotNull, ne, or, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { fsrsCardState, wordSetItem } from "@/db/schema";
 import { studyCardContentCondition } from "@/db/studyCardRepo";
 import { FsrsCardState } from "@/lib/review/model";
@@ -9,7 +9,7 @@ import { studyDayQuery } from "@/db/studyDay";
 
 // Select a stable word cohort before applying card exclusions or fetch limits.
 // Prefetching never consumes an allowance or opens a second cohort. A word's
-// first saved native review consumes one slot; unlocked siblings stay available.
+// first saved native review consumes one slot for all its exercises.
 // Canonical history/import baselines keep this correct after projection rebuilds.
 export function studyWordAvailabilityCondition(input: {
   userId: string;
@@ -17,13 +17,9 @@ export function studyWordAvailabilityCondition(input: {
   wordSetId?: string;
   scope?: StudyScope;
 }) {
-  return or(
-    // No daily cap ever hides an already-scheduled learning/review exercise.
-    and(
-      isNotNull(fsrsCardState.studyCardId),
-      ne(fsrsCardState.state, FsrsCardState.New),
-    ),
-    sql`${wordSetItem.id} IN (
+  // Scheduled exercises never consume a new-word slot.
+  return sql<boolean>`(coalesce(${fsrsCardState.state}, 0) <> ${FsrsCardState.New}
+    OR ${wordSetItem.id} IN (
       WITH study_day AS (${studyDayQuery(input.userId, input.now)}), settings AS (
         SELECT coalesce(preference.new_words_per_day, ${DEFAULT_NEW_WORDS_PER_DAY}) AS daily_limit,
           study_day.start_at, study_day.next_start_at
@@ -71,8 +67,7 @@ export function studyWordAvailabilityCondition(input: {
         FROM progress
         INNER JOIN word_set_item candidate ON candidate.id = progress.id
         WHERE first_review_at IS NULL AND NOT imported_studied AND NOT projected_studied
-          -- Only recognition can introduce an unseen word. Optional content
-          -- must not reserve an allowance slot when recognition is unavailable.
+          -- Reserve a slot only for a word with usable recognition.
           AND EXISTS (
             SELECT 1 FROM study_card candidate_card
             WHERE candidate_card.word_set_item_id = candidate.id
@@ -88,6 +83,5 @@ export function studyWordAvailabilityCondition(input: {
       SELECT unseen.id FROM unseen CROSS JOIN settings
       LEFT JOIN used_today ON used_today.word_set_id = unseen.word_set_id
       WHERE word_number <= greatest(0, daily_limit - coalesce(used, 0))
-    )`,
-  )!;
+    ))`;
 }

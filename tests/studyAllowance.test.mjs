@@ -84,26 +84,23 @@ async function finishIntroductions(set, itemId) {
   }
 }
 
-test("defaults to 20 words, with stable cohorts across fetches and exclusions", async () => {
+test("the default daily limit applies to words across all their exercises", async () => {
   const set = await makeSet(25);
-  const first = await queue(set);
-  assert.equal(first.length, 20);
+  const items = await stats.getWordSetItemReviewStats({
+    userId,
+    wordSetId: set.id,
+    now,
+  });
+  const ready = items.filter((item) => item.dueCount > 0);
   assert.deepEqual(
-    new Set(wordIds(first)),
+    new Set(ready.map((item) => item.wordSetItemId)),
     new Set(set.items.slice(0, 20).map((item) => item.id)),
   );
-  const next = await queue(set, {
-    excludedStudyCardIds: first.map((card) => card.id),
-  });
-  assert.equal(next.length, 0);
-  assert(
-    next.every((card) =>
-      set.items.slice(0, 20).some((item) => item.id === card.wordSetItemId),
-    ),
-  );
+  assert(ready.every((item) => item.dueCount === 3));
   assert.equal(
-    (await profiles.getUserProfile(userId)).preferences.newWordsPerDay,
-    20,
+    (await repo.getReviewQueueTiming({ userId, wordSetId: set.id, now }))
+      .allowanceBlockedCount,
+    5,
   );
 });
 
@@ -134,10 +131,10 @@ test("daily allowances are independent for each set and reflected in ready count
   await answer(first, (await queue(first))[0]);
   assert.deepEqual(wordIds(await queue(second)), [second.items[0].id]);
   const summaries = await stats.getWordSetReviewStats({ userId, now });
-  assert.equal(summaries.find((set) => set.wordSetId === first.id).dueCount, 1);
+  assert.equal(summaries.find((set) => set.wordSetId === first.id).dueCount, 2);
   assert.equal(
     summaries.find((set) => set.wordSetId === second.id).dueCount,
-    1,
+    3,
   );
   const items = await stats.getWordSetItemReviewStats({
     userId,
@@ -146,7 +143,7 @@ test("daily allowances are independent for each set and reflected in ready count
   });
   assert.equal(
     items.find((item) => item.wordSetItemId === second.items[0].id).dueCount,
-    1,
+    3,
   );
   assert(
     items
@@ -243,6 +240,10 @@ test("an imported New projection still introduces recognition before production"
     [
       [set.items[0].id, "recognition"],
       [set.items[1].id, "recognition"],
+      [set.items[0].id, "production"],
+      [set.items[1].id, "production"],
+      [set.items[0].id, "type_answer"],
+      [set.items[1].id, "type_answer"],
     ],
   );
 });

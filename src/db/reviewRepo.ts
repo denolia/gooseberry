@@ -41,7 +41,6 @@ import {
   createReplacementPresentation,
 } from "@/db/reviewWriteQueries";
 import { studyWordAvailabilityCondition } from "@/db/studyAllowance";
-import { studyCardIntroductionCondition } from "@/db/studyPolicy";
 import { getStudyDay, type StudyDayContext } from "@/db/studyDay";
 import {
   effectiveReviewDueAt,
@@ -97,7 +96,6 @@ type ReviewCardRow = Omit<
   > & {
     introducedAt: Date;
     baseline: SerializedFsrsStateProjection | null;
-    introductionAllowed: boolean;
     allowanceAllowed: boolean;
     lastExposedAt: Date | null;
     isSuspended: boolean;
@@ -149,7 +147,6 @@ export async function getDueReviewCards(input: {
     studyFilterCondition(input.filter),
     eligibleStudyCardCondition(),
     availableStudyCardCondition(input.now),
-    studyCardIntroductionCondition(input.userId),
     studyExposureAllowedCondition(day),
     firstSensitiveStudyCardCondition(input.userId, input.now),
     studyWordAvailabilityCondition(input),
@@ -180,7 +177,6 @@ export async function getDueReviewCards(input: {
     );
   const rows = await baseCardQuery(
     input.userId,
-    false,
     undefined,
     undefined,
     getDb().with(rankedCandidates),
@@ -249,7 +245,7 @@ export async function getReviewQueueTiming(input: {
         AND ${studyFilterCondition(input.filter)}
         AND (${fsrsCardState.dueAt} IS NULL OR ${fsrsCardState.dueAt} <= ${input.now})
         AND (${studyCard.buriedUntil} IS NULL OR ${studyCard.buriedUntil} <= ${input.now})
-        AND ${studyCardIntroductionCondition(input.userId)}
+        AND ${studyCard.templateKey} = 'recognition'
         AND NOT (${studyWordAvailabilityCondition(input)})
       )`.mapWith(Number),
     })
@@ -378,7 +374,6 @@ export async function activateReviewCard(input: {
     return { card, exposure: previous, studyDay: day };
   }
   if (
-    !row.introductionAllowed ||
     !row.allowanceAllowed ||
     row.isSuspended ||
     (row.buriedUntil && row.buriedUntil > input.now) ||
@@ -399,8 +394,7 @@ export async function activateReviewCard(input: {
       eq(wordSet.id, input.wordSetId),
       eligibleStudyCardCondition(),
       availableStudyCardCondition(input.now),
-      studyCardIntroductionCondition(input.userId),
-      activationAllowanceCondition(input),
+      studyWordAvailabilityCondition(input),
       or(
         isNull(fsrsCardState.studyCardId),
         lte(fsrsCardState.dueAt, input.now),
@@ -520,7 +514,6 @@ export async function undoReview(input: UndoReviewInput) {
         !!exposure &&
         !exposure.reviewEventId &&
         !row.isSuspended &&
-        row.introductionAllowed &&
         card.state.dueAt <= input.now &&
         (!row.buriedUntil || row.buriedUntil <= input.now) &&
         exposure.stateBefore === card.state.state &&
@@ -566,10 +559,8 @@ export async function undoReview(input: UndoReviewInput) {
     if (!target) {
       const permission = await getStudyExposure(input.userId, input.exposureId);
       if (
-        !row.introductionAllowed ||
-        (!permission &&
-          (!row.allowanceAllowed ||
-            toDueReviewCard(row).state.dueAt > input.now))
+        !permission &&
+        (!row.allowanceAllowed || toDueReviewCard(row).state.dueAt > input.now)
       )
         throw new ReviewWriteConflictError("errors.couldNotUndoChangedReview");
     }
@@ -658,11 +649,6 @@ export async function recordReview(input: {
       input.studyCardId,
     );
     if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
-    if (!row.introductionAllowed) {
-      throw new ReviewCardNotDueError(
-        "errors.completeTheEarlierWordExercisesFirst",
-      );
-    }
     if (
       row.isSuspended ||
       (row.buriedUntil && row.buriedUntil > input.reviewedAt)
@@ -708,8 +694,7 @@ export async function recordReview(input: {
           eq(wordSet.id, input.wordSetId),
           eligibleStudyCardCondition(),
           availableStudyCardCondition(now),
-          studyCardIntroductionCondition(input.userId),
-          activationAllowanceCondition({ ...input, now }),
+          studyWordAvailabilityCondition({ ...input, now }),
           row.projection
             ? eq(fsrsCardState.revision, row.projection.revision)
             : isNull(fsrsCardState.studyCardId),
@@ -849,21 +834,8 @@ async function getRecordedReviewState(input: {
       );
 }
 
-// Only a brand-new recognition exercise can consume an unseen-word slot.
-// All other introductions require a saved earlier exercise of the same word.
-function activationAllowanceCondition(input: {
-  userId: string;
-  wordSetId?: string;
-  now: Date;
-}) {
-  return sql<boolean>`CASE WHEN ${studyCard.templateKey} = 'recognition'
-    AND coalesce(${fsrsCardState.state}, 0) = ${FsrsCardState.New}
-    THEN ${studyWordAvailabilityCondition(input)} ELSE true END`;
-}
-
 function baseCardQuery(
   userId: string,
-  checkIntroduction = false,
   allowanceNow?: Date,
   wordSetId?: string,
   database: Pick<ReturnType<typeof getDb>, "select"> = getDb(),
@@ -885,11 +857,12 @@ function baseCardQuery(
       studyExampleIndex: wordSetItem.studyExampleIndex,
       introducedAt: studyCard.createdAt,
       baseline: studyCardImportBaseline.baselineState,
-      introductionAllowed: checkIntroduction
-        ? studyCardIntroductionCondition(userId)
-        : sql<boolean>`true`,
       allowanceAllowed: allowanceNow
-        ? activationAllowanceCondition({ userId, wordSetId, now: allowanceNow })
+        ? studyWordAvailabilityCondition({
+            userId,
+            wordSetId,
+            now: allowanceNow,
+          })
         : sql<boolean>`true`,
       lastExposedAt: wordSetItem.lastExposedAt,
       isSuspended: studyCard.isSuspended,
@@ -934,7 +907,7 @@ async function getOwnedReviewCard(
   studyCardId: string,
   now?: Date,
 ): Promise<ReviewCardRow | null> {
-  const [row] = await baseCardQuery(userId, true, now, wordSetId)
+  const [row] = await baseCardQuery(userId, now, wordSetId)
     .where(
       and(
         eq(wordSet.userId, userId),
@@ -1023,12 +996,9 @@ async function persistReview(input: {
 
   await db.batch([
     db.execute(lockStudyNote(input.wordSetItemId)),
-    // Share the note lock with undo and recheck prerequisites after acquiring it.
-    db.execute(sql`SELECT 1 / CASE WHEN
-      NOT EXISTS (SELECT 1 FROM study_review_undo WHERE review_id = ${input.reviewEventId} OR exposure_id = ${input.exposureId})
-      AND EXISTS (SELECT 1 FROM study_card
-        INNER JOIN word_set_item ON word_set_item.id = study_card.word_set_item_id
-        WHERE study_card.id = ${input.studyCardId} AND ${studyCardIntroductionCondition(input.userId)})
+    // Recheck cancellation under the same note lock as Undo.
+    db.execute(sql`SELECT 1 / CASE WHEN NOT EXISTS (
+      SELECT 1 FROM study_review_undo WHERE review_id = ${input.reviewEventId} OR exposure_id = ${input.exposureId})
       THEN 1 ELSE 0 END AS committed`),
     eventWrite,
     stateWrite,

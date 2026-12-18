@@ -28,9 +28,8 @@ its preview.
 ## How answers are saved
 
 You can start the next loaded exercise immediately. Progress updates while the
-previous answer saves, then adjusts to the confirmed totals. New exercises
-unlock only once their prerequisites are saved. If the queue is empty, the
-reviewer checks for newly unlocked exercises before finishing.
+previous answer saves, then adjusts to the confirmed totals. The reviewer checks
+for more exercises before finishing.
 
 After three automatic retries, a failed save removes its provisional credit
 and offers two choices.
