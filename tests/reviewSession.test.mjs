@@ -497,6 +497,9 @@ test("the inspector explains each exercise without changing the draft or recordi
   tree = await session.ready();
   const rows = queueRows(tree);
   assert.equal(rows.length, 6);
+  rows.forEach((row, index) => {
+    assert.ok(text(row).startsWith(String(index + 1)));
+  });
   assert.equal(rows[0].props["aria-current"], "step");
   assert.match(text(rows[0]), /RU → FI/);
   assert.match(

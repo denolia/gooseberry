@@ -21,12 +21,19 @@
 
 @media (min-width: 68rem) {
   .inspecting {
-    --queue-width: clamp(24rem, 34vw, 32rem);
+    --queue-width: min(40vw, 40rem);
     padding-inline-end: calc(var(--queue-width) + 1rem);
   }
 }
 
-@media (max-width: 67.99rem) {
+@media (width < 68rem) {
+  /* BottomPanelLayout reserves the measured controls below its content. */
+  .inspecting > :first-child {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--bottom-panel-height));
+  }
+
   .inspecting .session {
     min-height: auto;
   }

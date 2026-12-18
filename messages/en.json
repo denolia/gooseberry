@@ -1118,8 +1118,6 @@
     "title": "Study queue",
     "loaded": "{count} loaded",
     "all": "All available",
-    "now": "Now",
-    "next": "Next",
     "first": "No earlier exercise required",
     "afterRecognition": "Unlocked by recognition",
     "afterBoth": "Unlocked by recognition and production",

@@ -127,30 +127,22 @@ function StudyQueueInspector({
             <li key={card.id} aria-current={index === 0 ? "step" : undefined}>
               <details>
                 <summary>
-                  <span className={styles.position}>
-                    {index === 0
-                      ? t("studyQueue.now")
-                      : index === 1
-                        ? t("studyQueue.next")
-                        : index + 1}
+                  <span className={styles.position}>{index + 1}</span>
+                  <strong lang={card.sourceLang} dir="auto">
+                    {card.original}
+                  </strong>
+                  <span className={styles.type}>{t(template.labelKey)}</span>
+                  <span className={styles.reason}>
+                    <b>{t(REVIEW_STATE_MESSAGES[state])}</b>
+                    {" · "}
+                    {availabilityReason(card, t, short)}
                   </span>
-                  <span className={styles.exercise}>
-                    <span className={styles.line}>
-                      <strong lang={card.sourceLang} dir="auto">
-                        {card.original}
-                      </strong>
-                      <span>{t(template.labelKey)}</span>
-                    </span>
-                    {multiple && <span>{card.wordSetName}</span>}
-                    <span>
-                      <b>{t(REVIEW_STATE_MESSAGES[state])}</b>
-                      {" · "}
-                      {availabilityReason(card, t, short)}
-                    </span>
-                    {card.resuming && (
-                      <b className={styles.priority}>{t("studyQueue.undo")}</b>
-                    )}
-                  </span>
+                  {multiple && (
+                    <span className={styles.set}>{card.wordSetName}</span>
+                  )}
+                  {card.resuming && (
+                    <b className={styles.priority}>{t("studyQueue.undo")}</b>
+                  )}
                 </summary>
                 <div className={styles.details}>
                   <p>{direction}</p>

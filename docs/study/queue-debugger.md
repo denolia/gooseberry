@@ -7,7 +7,7 @@ completion screen. The panel starts closed because the source word can reveal
 the answer. Signed-in users in development and admins in production can inspect
 their own session.
 
-**Now** is the exercise on screen. **Next** is the first waiting exercise.
+Row **1** highlights the current exercise. Row **2** shows what comes next.
 The count includes only exercises already loaded in this tab. The order can
 change after an answer, a refill or [Undo](undo.md).
 
@@ -15,8 +15,8 @@ change after an answer, a refill or [Undo](undo.md).
 
 | Position | Word  | Exercise    | Why it is available                  |
 | -------- | ----- | ----------- | ------------------------------------ |
-| Now      | kirja | Recognition | Review due yesterday                 |
-| Next     | talo  | Recognition | Learning step due at 10:10           |
+| 1        | kirja | Recognition | Review due yesterday                 |
+| 2        | talo  | Recognition | Learning step due at 10:10           |
 | 3        | talo  | Production  | New exercise unlocked by recognition |
 
 Choosing **Ok** for _talo_ at 10:00 unlocked production and scheduled another
