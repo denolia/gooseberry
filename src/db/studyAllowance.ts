@@ -7,19 +7,17 @@ import { studySetCondition, studySetSelection } from "@/db/studyScope";
 import type { StudyScope } from "@/lib/review/scope";
 import { studyDayQuery } from "@/db/studyDay";
 
-// Select a stable word cohort before applying card exclusions or fetch limits.
-// Prefetching never consumes an allowance or opens a second cohort. A word's
-// first saved native review consumes one slot for all its exercises.
-// Canonical history/import baselines keep this correct after projection rebuilds.
-export function studyWordAvailabilityCondition(input: {
+type StudySelection = {
   userId: string;
   now: Date;
   wordSetId?: string;
   scope?: StudyScope;
-}) {
-  // Scheduled exercises never consume a new-word slot.
-  return sql<boolean>`(coalesce(${fsrsCardState.state}, 0) <> ${FsrsCardState.New}
-    OR ${wordSetItem.id} IN (
+};
+
+// A word's first saved answer consumes one slot. Keep today's started words
+// alongside the rest of the allowance, even after their last new exercise.
+function availableStudyWords(input: StudySelection) {
+  return sql`
       WITH study_day AS (${studyDayQuery(input.userId, input.now)}), settings AS (
         SELECT coalesce(preference.new_words_per_day, ${DEFAULT_NEW_WORDS_PER_DAY}) AS daily_limit,
           study_day.start_at, study_day.next_start_at
@@ -55,14 +53,16 @@ export function studyWordAvailabilityCondition(input: {
         ) native ON native.word_set_item_id = candidate.id
         WHERE owned_set.user_id = ${input.userId}
           AND ${studySetCondition(studySetSelection(input), "owned_set")}
-      ), used_today AS (
-        SELECT word_set_id, count(*) AS used
+      ), started AS (
+        SELECT id, word_set_id, position,
+          coalesce(NOT imported_studied AND first_review_at >= start_at AND first_review_at < next_start_at, false) AS started_today
         FROM progress CROSS JOIN settings
-        WHERE NOT imported_studied
-          AND first_review_at >= start_at AND first_review_at < next_start_at
-        GROUP BY word_set_id
+        WHERE first_review_at IS NOT NULL OR imported_studied OR projected_studied
+      ), used_today AS (
+        SELECT word_set_id, count(*) AS used FROM started
+        WHERE started_today GROUP BY word_set_id
       ), unseen AS (
-        SELECT progress.id, progress.word_set_id,
+        SELECT progress.id, progress.word_set_id, progress.position,
           row_number() OVER (PARTITION BY progress.word_set_id ORDER BY progress.position, progress.id) AS word_number
         FROM progress
         INNER JOIN word_set_item candidate ON candidate.id = progress.id
@@ -77,11 +77,31 @@ export function studyWordAvailabilityCondition(input: {
               AND ${studyCardContentCondition("recognition", "candidate")}
           )
       )
-      SELECT id FROM progress
-      WHERE first_review_at IS NOT NULL OR imported_studied OR projected_studied
+      SELECT id, word_set_id, position, NOT started_today AS previous FROM started
       UNION ALL
-      SELECT unseen.id FROM unseen CROSS JOIN settings
+      SELECT unseen.id, unseen.word_set_id, unseen.position, false FROM unseen CROSS JOIN settings
       LEFT JOIN used_today ON used_today.word_set_id = unseen.word_set_id
       WHERE word_number <= greatest(0, daily_limit - coalesce(used, 0))
-    ))`;
+  `;
+}
+
+// Round-robin across sets by word, before joining exercises. Positions may be
+// sparse, and a word with no forms must keep its place when typing is done.
+export function studyQueueWords(input: StudySelection) {
+  return sql`
+    WITH per_set AS (
+      SELECT id, word_set_id, previous,
+        row_number() OVER (PARTITION BY previous, word_set_id ORDER BY position, id) AS turn
+      FROM (${availableStudyWords(input)}) allowed
+    )
+    SELECT id, previous,
+      (row_number() OVER (PARTITION BY previous ORDER BY turn, word_set_id))::integer AS word_number,
+      (count(*) OVER (PARTITION BY previous))::integer AS word_count
+    FROM per_set
+  `;
+}
+
+export function studyWordAvailabilityCondition(input: StudySelection) {
+  return sql<boolean>`(coalesce(${fsrsCardState.state}, 0) <> ${FsrsCardState.New}
+    OR ${wordSetItem.id} IN (SELECT id FROM (${availableStudyWords(input)}) allowed))`;
 }

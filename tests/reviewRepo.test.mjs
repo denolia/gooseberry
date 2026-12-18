@@ -209,6 +209,7 @@ function loadRepo({
         studyFilterCondition: () => ({ op: "filter" }),
       },
       "@/db/studyAllowance": {
+        studyQueueWords: () => ({ op: "words" }),
         studyWordAvailabilityCondition: () => ({ op: "allowance" }),
       },
       "@/db/studyDay": {

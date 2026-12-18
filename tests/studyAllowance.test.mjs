@@ -290,21 +290,14 @@ test("imported studied words keep their siblings without consuming today's new-w
     VALUES ($1,$2,$3,'source-card',$4)`,
     [userId, card.id, job.id, fsrs.serializeFsrsState(baseline)],
   );
-  const cards = await queue(set);
+  assert.deepEqual(wordIds(await queue(set)), [set.items[1].id]);
+  await finishIntroductions(set, set.items[1].id);
+  const remaining = await queue(set);
+  assert.deepEqual(wordIds(remaining), [set.items[0].id]);
   assert.deepEqual(
-    new Set(wordIds(cards)),
-    new Set(set.items.slice(0, 2).map((item) => item.id)),
+    remaining.map((card) => card.templateKey),
+    ["production", "type_answer"],
   );
-  await answer(
-    set,
-    cards.find((entry) => entry.wordSetItemId === set.items[0].id),
-  );
-  assert(
-    (await queue(set)).some((entry) => entry.wordSetItemId === set.items[1].id),
-  );
-  assert(
-    !(await queue(set)).some(
-      (entry) => entry.wordSetItemId === set.items[2].id,
-    ),
-  );
+  await finishIntroductions(set, set.items[0].id);
+  assert.deepEqual(await queue(set), []);
 });

@@ -32,7 +32,12 @@ import {
   eligibleStudyCardCondition,
   availableStudyCardCondition,
 } from "@/db/studyCardRepo";
-import { STUDY_CARD_INTRODUCTION_ORDER } from "@/lib/review/policy";
+import {
+  isExposureSensitive,
+  NEW_WORD_GROUP_SIZE,
+  STUDY_CARD_INTRODUCTION_ORDER,
+  type NewWordGroup,
+} from "@/lib/review/policy";
 import { ensureReviewProjections } from "@/db/reviewProjectionRepo";
 import {
   lockStudyNote,
@@ -40,7 +45,10 @@ import {
   writeCardStateIfUnchanged,
   createReplacementPresentation,
 } from "@/db/reviewWriteQueries";
-import { studyWordAvailabilityCondition } from "@/db/studyAllowance";
+import {
+  studyQueueWords,
+  studyWordAvailabilityCondition,
+} from "@/db/studyAllowance";
 import { getStudyDay, type StudyDayContext } from "@/db/studyDay";
 import {
   effectiveReviewDueAt,
@@ -55,7 +63,6 @@ import {
   touchStudyExposure,
   type StudyExposure,
 } from "@/db/studyExposureRepo";
-import { isExposureSensitive } from "@/lib/review/policy";
 import type { RatingPreview } from "@/lib/review/fsrs";
 import {
   studyFilterCondition,
@@ -73,6 +80,7 @@ export class ReviewUndoneError extends ReviewWriteConflictError {}
 export class ReviewWordSeenTodayError extends ReviewCardNotDueError {}
 
 export type DueReviewCard = StudyContent & {
+  group?: NewWordGroup;
   id: string;
   wordSetItemId: string;
   wordSetId: string;
@@ -127,7 +135,7 @@ export async function getNextDueReviewCard(input: {
   return card ?? null;
 }
 
-export async function getDueReviewCards(input: {
+type ReviewQueueInput = {
   userId: string;
   wordSetId?: string;
   scope?: StudyScope;
@@ -135,72 +143,108 @@ export async function getDueReviewCards(input: {
   now: Date;
   limit: number;
   excludedStudyCardIds?: string[];
+  skippedStudyCardIds?: string[];
   studyDay?: StudyDayContext;
-}): Promise<DueReviewCard[]> {
+};
+
+export async function getDueReviewCards(
+  input: ReviewQueueInput,
+): Promise<DueReviewCard[]> {
   const selection = studySetSelection(input);
   await ensureReviewProjections(input.userId, selection);
   const day = input.studyDay ?? (await getStudyDay(input.userId, input.now));
 
-  const conditions = [
-    eq(wordSet.userId, input.userId),
-    studySetCondition(selection),
-    studyFilterCondition(input.filter),
-    eligibleStudyCardCondition(),
-    availableStudyCardCondition(input.now),
-    studyExposureAllowedCondition(day),
-    firstSensitiveStudyCardCondition(input.userId, input.now),
-    studyWordAvailabilityCondition(input),
-    or(isNull(fsrsCardState.studyCardId), lte(fsrsCardState.dueAt, input.now)),
-  ];
-  const rankedCandidates = getDb()
-    .$with("ranked_study_candidates")
-    .as(
-      getDb()
-        .select({
-          id: studyCard.id,
-          rank: sql<number>`row_number() OVER (
-        PARTITION BY ${wordSet.id}, coalesce(${fsrsCardState.state}, 0) = 0
-        ORDER BY ${exerciseIntroductionOrder()}, ${wordSetItem.position}, ${wordSetItem.id}, ${studyCard.id}
-      )`.as("candidate_rank"),
-        })
-        .from(studyCard)
-        .innerJoin(wordSetItem, eq(wordSetItem.id, studyCard.wordSetItemId))
-        .innerJoin(wordSet, eq(wordSet.id, wordSetItem.wordSetId))
-        .leftJoin(
-          fsrsCardState,
-          and(
-            eq(fsrsCardState.studyCardId, studyCard.id),
-            eq(fsrsCardState.userId, input.userId),
-          ),
-        )
-        .where(and(...conditions)),
-    );
-  const rows = await baseCardQuery(
-    input.userId,
-    undefined,
-    undefined,
-    getDb().with(rankedCandidates),
-  )
-    .innerJoin(rankedCandidates, eq(rankedCandidates.id, studyCard.id))
+  const ranked = rankStudyCandidates(input, day);
+  const rows = await baseCardQuery(input.userId, { ranked })
+    .innerJoin(ranked, eq(ranked.id, studyCard.id))
     .where(
-      input.excludedStudyCardIds?.length
-        ? notInArray(studyCard.id, input.excludedStudyCardIds)
-        : sql`true`,
+      and(
+        // A buffered card still belongs to the active group. Excluding the entire
+        // buffer must not make the next three words available early.
+        or(
+          sql`${fsrsCardState.state} <> ${FsrsCardState.New}`,
+          eq(ranked.rank, 1),
+        ),
+        input.excludedStudyCardIds?.length
+          ? notInArray(studyCard.id, input.excludedStudyCardIds)
+          : undefined,
+      ),
     )
     .orderBy(
-      // Existing reviews keep their due-date priority. New exercises follow
-      // the same introduction order for every note, regardless of position.
-      sql`CASE WHEN ${fsrsCardState.studyCardId} IS NULL OR ${fsrsCardState.state} = ${FsrsCardState.New} THEN 1 ELSE 0 END`,
-      sql`CASE WHEN ${fsrsCardState.state} <> ${FsrsCardState.New} THEN ${fsrsCardState.dueAt} ELSE NULL END ASC NULLS LAST`,
-      // Fair rounds preserve each set's introduction/word order. Ranking before
-      // exclusions keeps refills stable and handles sparse imported positions.
-      asc(rankedCandidates.rank),
-      asc(wordSet.id),
+      sql`CASE WHEN ${fsrsCardState.state} <> ${FsrsCardState.New} THEN ${fsrsCardState.dueAt} END ASC NULLS LAST`,
+      exerciseIntroductionOrder(),
+      asc(ranked.wordNumber),
       asc(studyCard.id),
     )
     .limit(Math.max(1, Math.min(input.limit, 50)));
 
-  return rows.map(toDueReviewCard);
+  return rows.map((row) => {
+    const card = toDueReviewCard(row);
+    if (
+      card.state.state === FsrsCardState.New &&
+      row.wordNumber &&
+      row.wordCount
+    ) {
+      const number = Math.ceil(row.wordNumber / NEW_WORD_GROUP_SIZE);
+      card.group = {
+        number,
+        total: Math.ceil(row.wordCount / NEW_WORD_GROUP_SIZE),
+        firstWord: (number - 1) * NEW_WORD_GROUP_SIZE + 1,
+        lastWord: Math.min(number * NEW_WORD_GROUP_SIZE, row.wordCount),
+        previous: !!row.previous,
+      };
+    }
+    return card;
+  });
+}
+
+function rankStudyCandidates(input: ReviewQueueInput, day: StudyDayContext) {
+  const db = getDb();
+  return db.$with("ranked_study_candidates").as(
+    db
+      .select({
+        id: studyCard.id,
+        wordNumber: sql<number>`queue_word.word_number`.as("word_number"),
+        wordCount: sql<number>`queue_word.word_count`.as("word_count"),
+        previous: sql<boolean>`queue_word.previous`.as("previous"),
+        // Rank only groups with available exercises. Scheduled cards never
+        // influence which new group comes first.
+        rank: sql<number>`dense_rank() OVER (
+          PARTITION BY coalesce(${fsrsCardState.state}, 0) = ${FsrsCardState.New}
+          ORDER BY queue_word.previous, (queue_word.word_number - 1) / ${NEW_WORD_GROUP_SIZE}::integer
+        )`.as("candidate_rank"),
+      })
+      .from(studyCard)
+      .innerJoin(wordSetItem, eq(wordSetItem.id, studyCard.wordSetItemId))
+      .innerJoin(
+        sql`(${studyQueueWords(input)}) queue_word`,
+        sql`queue_word.id = ${wordSetItem.id}`,
+      )
+      .leftJoin(
+        fsrsCardState,
+        and(
+          eq(fsrsCardState.studyCardId, studyCard.id),
+          eq(fsrsCardState.userId, input.userId),
+        ),
+      )
+      .where(
+        and(
+          studyFilterCondition(input.filter),
+          eligibleStudyCardCondition(),
+          availableStudyCardCondition(input.now),
+          studyExposureAllowedCondition(day),
+          firstSensitiveStudyCardCondition(input.userId, input.now),
+          or(
+            isNull(fsrsCardState.studyCardId),
+            lte(fsrsCardState.dueAt, input.now),
+          ),
+          // Ignored failures, unlike prefetched cards, cannot hold a group open.
+          input.skippedStudyCardIds?.length
+            ? notInArray(studyCard.id, input.skippedStudyCardIds)
+            : undefined,
+        ),
+      ),
+  );
 }
 
 export async function getNextScheduledReviewAt(input: {
@@ -836,12 +880,24 @@ async function getRecordedReviewState(input: {
 
 function baseCardQuery(
   userId: string,
-  allowanceNow?: Date,
-  wordSetId?: string,
-  database: Pick<ReturnType<typeof getDb>, "select"> = getDb(),
+  {
+    allowanceNow,
+    wordSetId,
+    ranked,
+  }: {
+    allowanceNow?: Date;
+    wordSetId?: string;
+    ranked?: ReturnType<typeof rankStudyCandidates>;
+  } = {},
 ) {
-  return database
+  const db = getDb();
+  return (ranked ? db.with(ranked) : db)
     .select({
+      ...(ranked && {
+        wordNumber: ranked.wordNumber,
+        wordCount: ranked.wordCount,
+        previous: ranked.previous,
+      }),
       id: studyCard.id,
       wordSetItemId: wordSetItem.id,
       wordSetId: wordSet.id,
@@ -907,7 +963,7 @@ async function getOwnedReviewCard(
   studyCardId: string,
   now?: Date,
 ): Promise<ReviewCardRow | null> {
-  const [row] = await baseCardQuery(userId, now, wordSetId)
+  const [row] = await baseCardQuery(userId, { allowanceNow: now, wordSetId })
     .where(
       and(
         eq(wordSet.userId, userId),

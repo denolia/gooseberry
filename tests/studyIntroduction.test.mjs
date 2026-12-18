@@ -87,6 +87,75 @@ async function readyCount(set) {
   return item.dueCount;
 }
 
+test("finish each three-word group in exercise order, including a short word and a partial last group", async () => {
+  const set = await makeSet(6);
+  await profiles.updateUserPreferences({
+    userId,
+    reviewMode: "simple",
+    newWordsPerDay: 5,
+  });
+  const [a, b, c, d, e] = set.items.map((item) => item.id);
+  await client.query(
+    "UPDATE word_set_item SET content_kind='sentence' WHERE id=$1",
+    [a],
+  );
+
+  const first = await queue(set);
+  const sequence = (cards) =>
+    cards.map(({ wordSetItemId, templateKey }) => [wordSetItemId, templateKey]);
+  assert.deepEqual(sequence(first), [
+    [a, "recognition"],
+    [b, "recognition"],
+    [c, "recognition"],
+    [a, "production"],
+    [b, "production"],
+    [c, "production"],
+    [b, "type_answer"],
+    [c, "type_answer"],
+    [b, "word_forms"],
+    [c, "word_forms"],
+    [b, "example"],
+    [c, "example"],
+  ]);
+  assert.deepEqual(
+    await queue(set, { excludedStudyCardIds: first.map((card) => card.id) }),
+    [],
+  );
+  for (const card of first.slice(0, 4)) await answer(set, card);
+  // A is finished. Reopening must not bring D into B and C's group.
+  assert.deepEqual(sequence(await queue(set)), sequence(first.slice(4)));
+  for (const card of first.slice(4, -1)) await answer(set, card);
+  const last = first.at(-1);
+  assert.deepEqual(sequence(await queue(set)), sequence([last]));
+  const afterSkip = await queue(set, { skippedStudyCardIds: [last.id] });
+  await answer(set, last);
+
+  const second = await queue(set);
+  assert.deepEqual(
+    sequence(second),
+    [
+      "recognition",
+      "production",
+      "type_answer",
+      "word_forms",
+      "example",
+    ].flatMap((key) => [
+      [d, key],
+      [e, key],
+    ]),
+  );
+  assert.deepEqual(sequence(afterSkip), sequence(second));
+  assert.deepEqual(second[0].group, {
+    number: 2,
+    total: 2,
+    firstWord: 4,
+    lastWord: 5,
+    previous: false,
+  });
+  for (const card of second) await answer(set, card);
+  assert.deepEqual(await queue(set), []);
+});
+
 test("new exercises are ready together, even when a preceding exercise is paused", async () => {
   const set = await makeSet();
   const cards = await queue(set);

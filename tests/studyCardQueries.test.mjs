@@ -138,6 +138,12 @@ function createFixture({ complete = true, empty = false } = {}) {
     // Daily allowances and time zones run against PostgreSQL in studyAllowance.test.mjs.
     if (name === "@/db/studyAllowance")
       return {
+        studyQueueWords: ({ userId }) => externalRequire("drizzle-orm").sql`
+          SELECT item.id, false AS previous,
+            row_number() OVER (ORDER BY item.position, item.id) AS word_number,
+            count(*) OVER () AS word_count
+          FROM word_set_item item JOIN word_set owned ON item.word_set_id = owned.id
+          WHERE owned.user_id = ${userId}`,
         studyWordAvailabilityCondition: () =>
           externalRequire("drizzle-orm").sql`true`,
       };
@@ -368,42 +374,6 @@ test("new cards use recognition, production, then typing and scheduled reviews t
     dueAt: "2026-10-09T12:00:00.000Z",
   });
   assert.equal((await queue(repo))[0].id, scheduledId);
-});
-
-test("new-card ordering keeps word order and template priority across prefetch exclusions", async () => {
-  const { repo, storage } = createFixture();
-  for (let position = 1; position < 8; position += 1) {
-    storage.run(
-      `INSERT INTO word_set_item (id,word_set_id,original,translation,word_details,example_pairs,study_example_index,comments,tags,position,created_at)
-      SELECT ?, word_set_id, original || ?, translation, word_details, example_pairs,
-        study_example_index, comments, tags, ?, created_at
-      FROM word_set_item WHERE id = 'item-1'`,
-      [`item-${position + 1}`, String(position), position],
-    );
-  }
-  const first = await queue(repo, { limit: 8 });
-  assert.deepEqual(
-    first.map((card) => card.wordSetItemId),
-    Array.from({ length: 8 }, (_, i) => `item-${i + 1}`),
-  );
-  assert(first.every((card) => card.templateKey === "recognition"));
-  const remaining = await queue(repo, {
-    limit: 8,
-    excludedStudyCardIds: first.map((card) => card.id),
-  });
-  assert.deepEqual(
-    remaining.map((card) => card.wordSetItemId),
-    first.map((card) => card.wordSetItemId),
-  );
-  assert(remaining.every((card) => card.templateKey === "production"));
-  const complete = await queue(repo, { limit: 50 });
-  assert.equal(complete.length, 40);
-  assert(
-    complete.every(
-      (card, i) =>
-        i === 0 || card.wordSetItemId !== complete[i - 1].wordSetItemId,
-    ),
-  );
 });
 
 test("review writes reject inactive, unsupported and unowned card identities", async () => {

@@ -72,6 +72,9 @@ export async function getStudyQueue(request: Request, wordSetId?: string) {
     const excludedStudyCardIds = ReviewQueueQuerySchema.parse(
       url.searchParams.getAll("exclude"),
     );
+    const skippedStudyCardIds = ReviewQueueQuerySchema.parse(
+      url.searchParams.getAll("skip"),
+    );
     await assertOwnedStudyScope(session.user.id, scope);
     const now = new Date();
     const studyDay = await getStudyDay(session.user.id, now);
@@ -82,6 +85,7 @@ export async function getStudyQueue(request: Request, wordSetId?: string) {
       now,
       limit: REVIEW_QUEUE_SIZE,
       excludedStudyCardIds,
+      skippedStudyCardIds,
       studyDay,
     });
     const responseCards = cards.map((card) => ({

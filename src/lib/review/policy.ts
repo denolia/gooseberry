@@ -1,6 +1,16 @@
 import type { StudyCardTemplateKey } from "@/lib/review/templates";
 import { FsrsCardState } from "@/lib/review/model";
 
+export const NEW_WORD_GROUP_SIZE = 3;
+
+export type NewWordGroup = {
+  number: number;
+  total: number;
+  firstWord: number;
+  lastWord: number;
+  previous: boolean;
+};
+
 // Introduction order is independent of template identity and Anki ordinals.
 export const STUDY_CARD_INTRODUCTION_ORDER = [
   "recognition",

@@ -186,20 +186,15 @@ test("all and selected scopes globally prioritize scheduled work across mixed la
   );
 });
 
-test("new-card rounds are fair with sparse positions and different unlocked types, and stay stable across refills", async () => {
+test("groups take turns by word across sets with sparse positions and stay stable across refills", async () => {
   const a = await makeSet({ count: 3, offset: 1000 });
   const b = await makeSet({ count: 3 });
-  await seed(a, "recognition", 1, new Date("2027-01-01"));
   const cards = await queue(selected(a, b));
-  const order = [a.id, b.id].sort();
+  const [one, two] = a.id < b.id ? [a, b] : [b, a];
+  const words = [one.items[0].id, two.items[0].id, one.items[1].id];
   assert.deepEqual(
-    cards.slice(0, 4).map((c) => c.wordSetId),
-    [...order, ...order],
-  );
-  assert.equal(
-    cards.find((c) => c.wordSetId === a.id && c.wordSetItemId === a.items[0].id)
-      .templateKey,
-    "production",
+    cards.map((card) => card.wordSetItemId),
+    Array(5).fill(words).flat(),
   );
   const first = await queue(selected(a, b), { limit: 3 });
   const rest = await queue(selected(a, b), {

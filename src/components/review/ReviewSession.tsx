@@ -275,10 +275,18 @@ export function ReviewSession({
           pendingReviewsRef.current.values(),
           ({ studyCardId }) => studyCardId,
         ),
+      ]);
+      // A failed answer is out of rotation until Retry or Undo. Unlike a
+      // buffered card, it must not prevent the next group from loading.
+      const skipped = new Set([
         ...failedReviewsRef.current.map(({ studyCardId }) => studyCardId),
         ...ignoredCardIdsRef.current,
       ]);
-      if (exclusions.size > MAX_QUEUE_EXCLUSIONS) return;
+      if (
+        exclusions.size > MAX_QUEUE_EXCLUSIONS ||
+        skipped.size > MAX_QUEUE_EXCLUSIONS
+      )
+        return;
 
       loadingQueueRef.current = true;
       const requestedAt = Date.now();
@@ -293,6 +301,9 @@ export function ReviewSession({
       const search = new URLSearchParams(scopeSearch);
       for (const studyCardId of exclusions) {
         search.append("exclude", studyCardId);
+      }
+      for (const studyCardId of skipped) {
+        search.append("skip", studyCardId);
       }
 
       try {
@@ -614,7 +625,8 @@ export function ReviewSession({
     ignoredCardIdsRef.current.add(failed.studyCardId);
     updateFailedReviews((current) => current.slice(1));
     const remaining = cardsRef.current;
-    if (remaining.length && shouldRefillReviewQueue(remaining)) void loadCards();
+    if (remaining.length && shouldRefillReviewQueue(remaining))
+      void loadCards();
   }, [loadCards, updateFailedReviews]);
 
   const undoLastAnswer = useCallback(async () => {

@@ -13,23 +13,29 @@ Searching the library doesn't narrow **Study all**.
 
 1. **Due exercises** come first across all selected sets, earliest due first.
    Learning, Review and Relearning share this order.
-2. **New exercises** follow. Within a set, Gooseberry orders them by exercise
-   type, then by note position. Across sets it takes the first eligible exercise
-   from each set, then the second from each, and so on.
+2. **New exercises** come in groups of up to three words. When you select
+   several sets, each set contributes one word in turn, in note order.
 
 The current prompt stays in place when new cards load. Newly due exercises move
 ahead of waiting introductions. [Undo](undo.md) gives interrupted prompts
 priority when they resume.
 
-## New exercises
+## Groups of three
 
-A new note starts with recognition. Production, typing, word forms and example
-recall follow wherever [the content allows](cards.md). Each exercise has its own
-schedule. You can continue with the other exercises if one is paused or if an
-earlier answer is still saving.
+For three words, practice recognition for all three, then production for all
+three, then typing, word forms and example recall in the same word order.
+Gooseberry skips [missing or inapplicable exercises](cards.md). A shorter word
+keeps its place in the group until the other words are finished.
 
-[Imported progress](../vocabulary/anki-import.md) preserves the schedules of
-exercises you already studied.
+Each exercise has its own schedule. You can continue with the other exercises
+if one is paused or if an earlier answer is still saving. A scheduled repetition
+can interrupt the group. You don't need to wait for repetitions to finish it.
+
+The default allowance of 20 words in one set gives six groups of three and a
+final pair. Reopening the same selection resumes the first unfinished group.
+New exercises on words started before today, including words with
+[imported progress](../vocabulary/anki-import.md), follow in separate groups
+without using today's allowance.
 
 ## Why a word can repeat in one session
 
