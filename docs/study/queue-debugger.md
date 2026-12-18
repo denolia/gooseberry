@@ -11,13 +11,18 @@ Row **1** highlights the current exercise. Row **2** shows what comes next.
 The count includes only exercises already loaded in this tab. The order can
 change after an answer, a refill or [Undo](undo.md).
 
+When new exercises are loaded, the header shows the [group](order.md#groups-of-three)
+and its word positions. **Group 2 of 7 · Words 4–6** means you are practicing
+the second three words in today's selection. **Previously started words** have
+their own groups and don't use today's allowance.
+
 ## Example at 10:12
 
-| Position | Word  | Exercise    | Why it is available                  |
-| -------- | ----- | ----------- | ------------------------------------ |
-| 1        | kirja | Recognition | Review due yesterday                 |
-| 2        | talo  | Recognition | Learning step due at 10:10           |
-| 3        | talo  | Production  | First practice                       |
+| Position | Word  | Exercise    | Why it is available        |
+| -------- | ----- | ----------- | -------------------------- |
+| 1        | kirja | Recognition | Review due yesterday       |
+| 2        | talo  | Recognition | Learning step due at 10:10 |
+| 3        | talo  | Production  | First practice             |
 
 Choosing **Ok** for _talo_ at 10:00 scheduled another recognition step.
 Production is still new. That's why _talo_ appears twice.

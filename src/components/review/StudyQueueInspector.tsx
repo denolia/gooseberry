@@ -73,6 +73,7 @@ function StudyQueueInspector({
     dateStyle: "medium",
     timeStyle: "medium",
   });
+  const group = cards.find((card) => card.group)?.group;
   const multiple = scope.kind === "all" || scope.setIds.length > 1;
 
   return (
@@ -97,6 +98,19 @@ function StudyQueueInspector({
         {" · "}
         {timeZone}
       </p>
+      {group && (
+        <p>
+          {group.previous && <>{t("studyQueue.earlierWords")} · </>}
+          {t("studyQueue.group", { number: group.number, total: group.total })}
+          {" · "}
+          {group.firstWord === group.lastWord
+            ? t("studyQueue.word", { number: group.firstWord })
+            : t("studyQueue.words", {
+                first: group.firstWord,
+                last: group.lastWord,
+              })}
+        </p>
+      )}
       {cards.length === 0 && (
         <p role="status">
           {loading

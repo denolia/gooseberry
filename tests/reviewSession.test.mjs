@@ -1784,6 +1784,7 @@ test("Undo across groups restores the previous group and brings back the next dr
   });
   undoButton(session.render()).props.onClick();
   const restored = await session.ready();
+  assert.match(text(restored), /Group 1 of 2 · Words 1–3/);
   assert.equal(queueRows(restored).length, 1);
   assert.match(text(queueRows(restored)[0]), /Recognition/);
   session.key(" ");
