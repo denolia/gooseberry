@@ -194,8 +194,7 @@
   font-size: 0.875rem;
 }
 
-.undoButton:hover:enabled,
-.menuItems button:hover:enabled {
+.undoButton:hover:enabled {
   background: var(--button-secondary-hover);
   color: var(--foreground);
 }
@@ -257,6 +256,15 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+.menuItems button:hover:enabled {
+  background: var(--button-secondary-hover);
+}
+.menuItems .menuDanger {
+  color: var(--danger);
+}
+.menuItems .menuDanger:hover:enabled {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .menuItems small {
   display: block;

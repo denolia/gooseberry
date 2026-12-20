@@ -37,6 +37,7 @@ function transpile(path, dependencies = {}, nodeEnv = "production") {
 }
 
 const exercises = transpile("../src/components/review/exercises.ts", { diff });
+const noteClient = loadSourceModule("src/components/anki/noteClient.ts");
 const controls = transpile("../src/lib/review/controls.ts", {
   "@/lib/review/model": { FsrsCardState, ReviewMode, ReviewRating },
 });
@@ -179,6 +180,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
   const originalWindow = globalThis.window;
   const originalElement = globalThis.Element;
   globalThis.window = {
+    confirm: options.confirm,
     scrollTo(options) {
       scrolls.push(options);
     },
@@ -228,6 +230,9 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
   };
   t.mock.method(globalThis, "fetch", async (url, requestOptions) => {
     requests.push({ url, options: requestOptions });
+    if (requestOptions?.method === "DELETE") {
+      return options.deleteNote?.() ?? Response.json({ success: true });
+    }
     if (url.endsWith("/activate")) {
       const activation = JSON.parse(requestOptions.body);
       activations.push(activation);
@@ -349,6 +354,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       "./StudyAnswer": { StudyAnswer, StudyDetails },
       "./StudyCardEditorDialog": { StudyCardEditorDialog: "editor-dialog" },
       "@/components/anki/MoveWordDialog": { MoveWordDialog: "move-dialog" },
+      "@/components/anki/noteClient": noteClient,
       "@/lib/vocabulary/studyFields": loadSourceModule(
         "src/lib/vocabulary/studyFields.ts",
       ),
@@ -2079,20 +2085,27 @@ test("card actions wait for a sibling's pending grade, and Undo stays in the pan
   session.render();
   session.key("2");
   await nextTick();
-  assert.equal(openActions(session).props.disabled, true);
-  assert.equal(
-    nodes(session.render(), (n) => text(n) === "Move to another set")[0].props
-      .disabled,
-    true,
+  openActions(session);
+  const actions = (tree) =>
+    nodes(
+      tree,
+      (n) =>
+        n.type === "button" &&
+        ["Edit card", "Move to another set", "Remove from set"].includes(
+          text(n),
+        ),
+    );
+  assert.deepEqual(
+    actions(session.render()).map((n) => n.props.disabled),
+    [true, true, true],
   );
   session.key("z", { ctrlKey: true });
   assert.equal(session.undos.length, 0);
   saving.resolve({});
   const tree = await session.ready();
-  assert.equal(
-    nodes(tree, (n) => n.type === "button" && text(n) === "Edit card")[0].props
-      .disabled,
-    false,
+  assert.deepEqual(
+    actions(tree).map((n) => n.props.disabled),
+    [false, false, false],
   );
   assert.equal(undoButton(panel(tree)).props.disabled, false);
 });
@@ -2171,4 +2184,97 @@ test("moving outside the selection skips the whole note without grading, even af
   session.render();
   session.key("2");
   assert.match(text(await session.ready()), /caught up/);
+});
+
+test("cancelling or failing removal preserves the prompt and draft until a confirmed retry succeeds", async (t) => {
+  let confirmed = false;
+  let attempts = 0;
+  const session = setup(
+    t,
+    [{ ...fixture, templateKey: "type_answer" }],
+    ReviewMode.Simple,
+    {
+      confirm: () => confirmed,
+      deleteNote: () =>
+        ++attempts === 1
+          ? Response.json(
+              { errorCode: "errors.failedToDeleteItem" },
+              { status: 500 },
+            )
+          : Response.json({ success: true }),
+    },
+  );
+  const input = (tree) => nodes(tree, (n) => n.type === "input")[0];
+  input(await session.ready()).props.onChange({ target: { value: "draft" } });
+  const remove = () => openActions(session, "Remove from set").props.onClick();
+  remove();
+  assert.equal(attempts, 0);
+  assert.equal(input(session.render()).props.value, "draft");
+  confirmed = true;
+  remove();
+  const failed = await session.ready();
+  assert.match(text(failed), /Failed to delete item/);
+  assert.equal(input(failed).props.value, "draft");
+  assert.equal(session.activations.length, 1);
+  remove();
+  assert.match(text(await session.ready()), /caught up/);
+  assert.equal(session.submissions.length, 0);
+  assert.equal(attempts, 2);
+});
+
+test("removal blocks grading, clears sibling exercises and keeps Undo for other notes", async (t) => {
+  const removal = Promise.withResolvers();
+  const note = {
+    ...fixture,
+    id: "first",
+    wordSetItemId: "note",
+    wordSetId: "other-set",
+  };
+  const session = setup(
+    t,
+    [
+      fixture,
+      note,
+      { ...note, id: "reverse", templateKey: "production" },
+      { ...note, id: "typing", templateKey: "type_answer" },
+      { ...fixture, id: "last", original: "next word" },
+    ],
+    ReviewMode.Simple,
+    {
+      scope: { kind: "all" },
+      confirm: () => true,
+      deleteNote: () => removal.promise,
+    },
+  );
+  await session.ready();
+  for (let i = 0; i < 2; i++) {
+    session.key(" ");
+    session.render();
+    session.key("2");
+    await session.ready();
+  }
+  session.key(" ");
+  session.render();
+  openActions(session, "Remove from set").props.onClick();
+  const pending = session.render();
+  assert.equal(undoButton(pending).props.disabled, true);
+  assert.ok(
+    nodes(panel(pending), (n) => n.type === "button").every(
+      (n) => n.props.disabled,
+    ),
+  );
+  session.key("2");
+  session.key("z", { ctrlKey: true });
+  assert.equal(session.undos.length, 0);
+  const request = session.requests.at(-1);
+  assert.equal(request.url, "/api/word-sets/other-set/items");
+  assert.equal(request.options.method, "DELETE");
+  assert.deepEqual(JSON.parse(request.options.body), { itemId: "note" });
+  removal.resolve(Response.json({ success: true }));
+  const next = await session.ready();
+  assert.match(text(next), /next word/);
+  assert.equal(session.submissions.length, 2);
+  undoButton(next).props.onClick();
+  await session.ready();
+  assert.equal(session.undos[0].studyCardId, fixture.id);
 });

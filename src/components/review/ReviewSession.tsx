@@ -53,7 +53,7 @@ import {
 import { exerciseFieldLanguage } from "./exercises";
 import { StudyAnswer, StudyDetails } from "./StudyAnswer";
 import { MoveWordDialog } from "@/components/anki/MoveWordDialog";
-import type { SavedNote } from "@/components/anki/noteClient";
+import { deleteNote, type SavedNote } from "@/components/anki/noteClient";
 import type { WordSetOption } from "@/components/anki/useWordSets";
 import { StudyCardEditorDialog } from "./StudyCardEditorDialog";
 import styles from "./ReviewSession.module.css";
@@ -136,7 +136,7 @@ export function ReviewSession({
   const queryClient = useQueryClient();
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [cardAction, setCardAction] = useState<
-    "menu" | "editor" | "move" | null
+    "menu" | "editor" | "move" | "removing" | null
   >(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuContainer = useRef<HTMLDivElement>(null);
@@ -154,6 +154,8 @@ export function ReviewSession({
   const [undoCount, setUndoCount] = useState(0);
   const [undoing, setUndoing] = useState(false);
   const [undoPending, setUndoPending] = useState(false);
+  const removing = cardAction === "removing";
+  const controlsDisabled = undoPending || removing;
   const [undoError, setUndoError] = useState<UiMessage | null>(null);
   const historyRef = useRef<AnswerHistoryEntry[]>([]);
   const draftsRef = useRef(new Map<string, ReviewDraft>());
@@ -915,6 +917,23 @@ export function ReviewSession({
     );
   }
 
+  async function removeCard(current: ReviewCard) {
+    if (!window.confirm(t("wordSetManager.removeConfirmation"))) {
+      closeCardActions();
+      return;
+    }
+    setCardAction("removing");
+    setError(null);
+    try {
+      await deleteNote(current.wordSetId, current.wordSetItemId);
+      removeNoteFromSession(current.wordSetItemId);
+      void queryClient.invalidateQueries({ queryKey: ["wordSets"] });
+    } catch (cause) {
+      closeCardActions();
+      setError(messageFromError(cause, "errors.failedToDeleteItem"));
+    }
+  }
+
   useEffect(() => {
     if (cardAction !== "menu") return;
     const dismissOutside = (event: PointerEvent | FocusEvent) => {
@@ -1014,7 +1033,7 @@ export function ReviewSession({
       type="button"
       className={styles.undoButton}
       onClick={() => void undoLastAnswer()}
-      disabled={undoCount === 0 || undoing}
+      disabled={undoCount === 0 || undoing || removing}
       title={t("reviewSession.undoHint")}
       aria-keyshortcuts="Control+z Meta+z"
       aria-busy={undoing}
@@ -1217,7 +1236,7 @@ export function ReviewSession({
     <button
       className={styles.panelAction}
       onClick={revealAnswer}
-      disabled={undoPending}
+      disabled={controlsDisabled}
       autoFocus={!template.requiresTyping}
     >
       {template.requiresTyping
@@ -1252,7 +1271,7 @@ export function ReviewSession({
               styles[`rating${control.rating}`]
             } ${newCard ? styles.okButton : ""}`}
             onClick={() => submitRating(control.rating)}
-            disabled={undoPending}
+            disabled={controlsDisabled}
           >
             {control.shortcut && (
               <span className={styles.ratingKey}>
@@ -1305,14 +1324,22 @@ export function ReviewSession({
                 className={styles.exitButton}
                 ref={menuButton}
                 aria-label={t("reviewSession.cardActions")}
-                aria-expanded={cardAction === "menu"}
+                aria-expanded={cardAction === "menu" || removing}
+                aria-disabled={removing || undefined}
                 disabled={undoPending}
-                onClick={() =>
-                  setCardAction(cardAction === "menu" ? null : "menu")
-                }
+                onClick={() => {
+                  if (removing) return;
+                  setError(null);
+                  setCardAction(cardAction === "menu" ? null : "menu");
+                }}
               >
                 <EllipsisVertical size={20} aria-hidden="true" />
               </button>
+              {removing && (
+                <div className={styles.menuItems} role="status">
+                  <small>{t("reviewSession.removingCard")}</small>
+                </div>
+              )}
               {cardAction === "menu" && (
                 <div className={styles.menuItems}>
                   <button
@@ -1335,6 +1362,14 @@ export function ReviewSession({
                   >
                     {t("moveWordDialog.moveToAnotherSet")}
                   </button>
+                  <button
+                    type="button"
+                    className={styles.menuDanger}
+                    disabled={gradeUnsettled}
+                    onClick={() => void removeCard(card)}
+                  >
+                    {t("wordSetManager.removeFromSet")}
+                  </button>
                   {gradeUnsettled && (
                     <small role="status">
                       {t("reviewSession.finishGradeBeforeChanges")}
@@ -1353,6 +1388,11 @@ export function ReviewSession({
             </Link>
           </div>
         </header>
+        {error && (
+          <p className={styles.inlineError} role="alert">
+            {t(error.key, error.values)}
+          </p>
+        )}
         {cardAction === "editor" && (
           <StudyCardEditorDialog
             key={card.wordSetItemId}
@@ -1418,7 +1458,7 @@ export function ReviewSession({
                   lang={card.sourceLang}
                   type="text"
                   value={typedAnswer}
-                  disabled={undoPending}
+                  disabled={controlsDisabled}
                   onChange={(event) => setTypedAnswer(event.target.value)}
                   onKeyDown={(event) => {
                     if (
@@ -1457,11 +1497,6 @@ export function ReviewSession({
                 answerLanguage={answerLanguage}
                 audio={sourceVisibleOnPrompt ? null : audio}
               />
-              {error && (
-                <p className={styles.inlineError} role="alert">
-                  {t(error.key, error.values)}
-                </p>
-              )}
               <StudyDetails
                 details={card.details}
                 targetLang={card.targetLang}

@@ -19,6 +19,7 @@ import { SavedCardEditor } from "./SavedCardEditor";
 import { TranslationSelector } from "./TranslationSelector";
 import { EnrichmentDialog } from "./EnrichmentDialog";
 import { MoveWordDialog } from "./MoveWordDialog";
+import { deleteNote } from "./noteClient";
 import {
   enrichmentContent,
   missingEnrichmentFields,
@@ -294,14 +295,7 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
     if (!confirm(t("wordSetManager.removeConfirmation"))) return;
 
     try {
-      const response = await fetch(`/api/word-sets/${wordSetId}/items`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId }),
-      });
-
-      if (!response.ok) throw new MessageError("errors.failedToDeleteItem");
-
+      await deleteNote(wordSetId, itemId);
       loadItems();
       if (wordSet && wordSet.itemCount) {
         setWordSet({ ...wordSet, itemCount: wordSet.itemCount - 1 });

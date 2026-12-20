@@ -45,6 +45,10 @@ with its review history. If the destination is part of this session, you keep
 the current exercise and typed draft. Otherwise, study skips the note's
 exercises and continues without rating the current one.
 
+Choose **⋮ → Remove from set** and confirm to permanently delete the note,
+its exercises and their review history. Study continues with the next
+available card. You keep the [activity](progress.md) you already earned.
+
 Card actions become available once the previous rating for this note finishes
 saving. If the save fails, use **Retry** or **Ignore** in the study view.
 

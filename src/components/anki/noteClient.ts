@@ -20,6 +20,18 @@ export async function loadNote(
   return data.item;
 }
 
+export async function deleteNote(setId: string, itemId: string) {
+  const response = await fetch(`/api/word-sets/${setId}/items`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ itemId }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw errorFromResponse(body, "errors.failedToDeleteItem");
+  }
+}
+
 export async function saveNote(
   setId: string,
   draft: VocabularyNote,

@@ -30,6 +30,8 @@ Undo reverses the rating and study continues with the next available exercise.
 
 Moving a note keeps its review history. If the destination is outside the
 selected sets, Undo skips that note's ratings for the rest of the session.
+Removing a note also removes its ratings from Undo. You can still undo ratings
+for other notes.
 
 ## If a save is still pending
 
