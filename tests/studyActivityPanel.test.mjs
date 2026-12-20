@@ -60,6 +60,24 @@ test("activity summary shows lifetime leaves alongside daily progress and histor
   assert.match(html, /Longest streak: 3 days/);
 });
 
+test("the activity calendar starts each column on Monday across month and year boundaries", () => {
+  const days = Array.from({ length: 365 }, (_, index) => ({
+    date: new Date(Date.UTC(2025, 11, 31 + index)).toISOString().slice(0, 10),
+    completions: 0,
+    leaves: 0,
+  }));
+  const html = render({ data: { ...base, days } });
+  assert.match(html, />Mon<.*>Wed<.*>Fri</);
+  assert.match(html, />Jan<.*>Feb</);
+  assert.equal(html.match(/data-level=/g).length, days.length);
+  // The first row and column hold labels.
+  assert.match(html, /grid-column:2;grid-row:4" title="2025-12-31/);
+  assert.match(html, /grid-column:2;grid-row:5" title="2026-01-01/);
+  assert.match(html, /grid-column:2;grid-row:8" title="2026-01-04/);
+  assert.match(html, /grid-column:3;grid-row:2" title="2026-01-05/);
+  assert.match(html, /grid-column:54;grid-row:4" title="2026-12-30/);
+});
+
 test("empty, loading and failed activity never invent rewards and failures offer retry", () => {
   assert.match(render({}), /Loading activity/);
   const html = render({ isError: true, refetch() {} });

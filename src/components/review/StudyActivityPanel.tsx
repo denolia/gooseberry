@@ -144,6 +144,90 @@ export function StudyActivityCounters() {
   );
 }
 
+function StudyActivityCalendar({ days }: { days: StudyActivity["days"] }) {
+  const { t, locale } = useI18n();
+  if (!days.length) return null;
+
+  // Study dates are already credited to a calendar day. Keep them independent
+  // of the viewer's time zone, including when a week crosses a DST change.
+  const month = new Intl.DateTimeFormat(locale, {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const weekday = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  // Convert Sunday-first getUTCDay() to Monday = 0 through Sunday = 6.
+  const offset = (new Date(days[0].date).getUTCDay() + 6) % 7;
+  const weekFor = (index: number) => Math.floor((offset + index) / 7);
+  const weekCount = weekFor(days.length - 1) + 1;
+  const months = days.flatMap(({ date }, index) =>
+    index === 0 || date.endsWith("-01") ? [{ date, week: weekFor(index) }] : [],
+  );
+
+  return (
+    <div
+      className={styles.calendarScroll}
+      role="group"
+      aria-label={t("studyActivity.history")}
+      tabIndex={0}
+    >
+      <div className={styles.calendar} aria-hidden="true">
+        <div className={styles.weekdays}>
+          {[0, 2, 4].map((day) => {
+            const date = new Date(days[0].date);
+            date.setUTCDate(date.getUTCDate() - offset + day);
+            return (
+              <span key={day} style={{ gridRow: day + 2 }}>
+                {weekday.format(date)}
+              </span>
+            );
+          })}
+        </div>
+        {months.map(({ date, week }, index) => {
+          // A partial month at either edge may be too narrow for its label.
+          const end = months[index + 1]?.week ?? weekCount;
+          if (end - week < 3) return null;
+          return (
+            <span
+              key={date}
+              className={styles.month}
+              style={{ gridColumn: `${week + 2} / span ${end - week}` }}
+            >
+              {month.format(new Date(date))}
+            </span>
+          );
+        })}
+        {days.map((day, index) => (
+          <span
+            key={day.date}
+            style={{
+              gridColumn: weekFor(index) + 2,
+              gridRow: ((offset + index) % 7) + 2,
+            }}
+            title={t("studyActivity.dayCount", {
+              date: day.date,
+              count: day.completions,
+            })}
+            data-level={
+              day.completions === 0
+                ? 0
+                : day.completions < 10
+                  ? 1
+                  : day.completions < 20
+                    ? 2
+                    : day.completions < 40
+                      ? 3
+                      : 4
+            }
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function StudyActivityPanel() {
   const { t } = useI18n();
   const query = useStudyActivity();
@@ -182,28 +266,7 @@ export function StudyActivityPanel() {
         <p className={styles.help}>
           {t("studyActivity.dayPolicy", { zone: activity.studyDay.timeZone })}
         </p>
-        <div className={styles.calendar} aria-hidden="true">
-          {activity.days.map((day) => (
-            <span
-              key={day.date}
-              title={t("studyActivity.dayCount", {
-                date: day.date,
-                count: day.completions,
-              })}
-              data-level={
-                day.completions === 0
-                  ? 0
-                  : day.completions < 10
-                    ? 1
-                    : day.completions < 20
-                      ? 2
-                      : day.completions < 40
-                        ? 3
-                        : 4
-              }
-            />
-          ))}
-        </div>
+        <StudyActivityCalendar days={activity.days} />
         <details className={styles.dayList}>
           <summary>{t("studyActivity.dailyList")}</summary>
           <div className={styles.tableScroll} tabIndex={0}>
