@@ -1,6 +1,6 @@
 # Find real WTFs across the repository
 
-Create or resume `docs/wtf_log.md`. Edit only this report.
+Create or resume `harness/reports/wtf_log.md`. Edit only this report.
 
 ## Coverage
 
