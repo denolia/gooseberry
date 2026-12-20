@@ -197,6 +197,7 @@ function loadRepo({
         ReviewRatingSchema: { parse: (value) => value },
       },
       "@/lib/vocabulary/studyFields": studyFields,
+      "@/lib/review/templates": loadSourceModule("src/lib/review/templates.ts"),
       "@/db/studyCardRepo": {
         availableStudyCardCondition: () => ({ op: "available" }),
         eligibleStudyCardCondition: () => ({ op: "eligible" }),
