@@ -36,48 +36,44 @@ const dateString = (day: number) =>
 // apply another completion or leaf to an already optimistic value.
 export function projectStudyActivity(
   baseline: StudyActivity,
-  dates: Iterable<string>,
+  dates: readonly string[],
   studyDay = baseline.studyDay,
 ): StudyActivity {
-  const daily = new Map(baseline.days.map((day) => [day.date, { ...day }]));
-  if (!daily.has(baseline.today.date))
-    daily.set(baseline.today.date, { ...baseline.today });
-  let total =
-    baseline.totalLeaves * COMPLETIONS_PER_LEAF + baseline.today.progress;
-  let firstChanged: string | undefined;
-  for (const date of dates) {
-    const day = daily.get(date) ?? { date, completions: 0, leaves: 0 };
-    day.completions++;
-    daily.set(date, day);
-    total++;
-    if (!firstChanged || date < firstChanged) firstChanged = date;
-  }
-  // A late credit can move a leaf on a later day. Work back from the lifetime
-  // total so earlier answers outside the calendar still count.
-  const affected = [...daily.keys()].filter(
-    (date) => firstChanged && date >= firstChanged,
+  if (!dates.length && studyDay === baseline.studyDay) return baseline;
+
+  const counter = baseline.today.progress + dates.length;
+  const daily = new Map(
+    baseline.days.map((day) => [day.date, day.completions]),
   );
-  let runningTotal = total;
-  for (const date of affected.sort().reverse()) {
-    const day = daily.get(date)!;
-    day.leaves = dailyLeafCount(runningTotal, day.completions);
-    runningTotal -= day.completions;
-  }
+  daily.set(baseline.today.date, baseline.today.completions);
+  for (const date of dates) daily.set(date, (daily.get(date) ?? 0) + 1);
+
   const date = studyDay.creditedDate ?? baseline.today.date;
   const todayNumber = dateNumber(date);
-  const days = Array.from(
-    { length: baseline.days.length || 365 },
-    (_, index) => {
-      const date = dateString(
-        todayNumber - (baseline.days.length || 365) + 1 + index,
-      );
-      return daily.get(date) ?? { date, completions: 0, leaves: 0 };
-    },
-  );
+  const length = baseline.days.length || 365;
+  const start = todayNumber - length + 1;
+  const ranges: { start: number; end: number }[] = [];
+
+  // Only the history table needs to know which days earned the leaves.
+  // Start the calendar with the completions before its first day.
+  let runningTotal = baseline.totalLeaves * COMPLETIONS_PER_LEAF + counter;
+  for (const [date, completions] of daily) {
+    if (!completions) continue;
+    const day = dateNumber(date);
+    if (day >= start) runningTotal -= completions;
+    ranges.push({ start: day, end: day });
+  }
+  const days = Array.from({ length }, (_, index) => {
+    const date = dateString(start + index);
+    const completions = daily.get(date) ?? 0;
+    runningTotal += completions;
+    return {
+      date,
+      completions,
+      leaves: dailyLeafCount(runningTotal, completions),
+    };
+  });
   const today = days.at(-1)!;
-  const ranges = [...daily.values()]
-    .filter((day) => day.completions > 0)
-    .map((day) => ({ start: dateNumber(day.date), end: dateNumber(day.date) }));
   // The server's current streak can extend beyond the returned calendar range.
   if (baseline.currentStreak > 0) {
     const end =
@@ -97,8 +93,8 @@ export function projectStudyActivity(
     ...baseline,
     studyDay,
     days,
-    today: { ...today, progress: total % COMPLETIONS_PER_LEAF },
-    totalLeaves: leafCount(total),
+    today: { ...today, progress: counter % COMPLETIONS_PER_LEAF },
+    totalLeaves: baseline.totalLeaves + leafCount(counter),
     currentStreak: Math.max(
       0,
       ...merged

@@ -35,7 +35,7 @@ function baseline(completions = 19) {
     longestStreak: 3,
     days: [
       { date: "2026-11-10", completions: 0, leaves: 0 },
-      { date: "2026-11-11", completions: 1, leaves: 0 },
+      { date: "2026-11-11", completions: 20, leaves: 1 },
       { date: day.creditedDate, completions, leaves },
     ],
   };
@@ -212,6 +212,7 @@ test("a late credit for yesterday can complete a leaf with today's confirmed ans
   const data = baseline(13);
   const yesterday = data.days.at(-2);
   yesterday.completions = 6;
+  yesterday.leaves = 0;
   data.today.progress = 19;
   const result = activity.projectStudyActivity(data, [yesterday.date]);
   assert.equal(result.days.at(-2).completions, 7);
@@ -219,6 +220,18 @@ test("a late credit for yesterday can complete a leaf with today's confirmed ans
   assert.equal(result.today.leaves, 1);
   assert.equal(result.today.progress, 0);
   assert.equal(result.totalLeaves, 3);
+});
+
+test("the leaf counter works when the previous day drops out of the calendar", () => {
+  const data = baseline(7);
+  data.days = data.days.slice(-1);
+  const dates = [day.creditedDate, ...Array(33).fill(nextDay.creditedDate)];
+  const result = activity.projectStudyActivity(data, dates, nextDay);
+  assert.equal(result.totalLeaves, 4);
+  assert.equal(result.today.progress, 1);
+  assert.deepEqual(result.days, [
+    { date: nextDay.creditedDate, completions: 33, leaves: 2 },
+  ]);
 });
 
 test("unknown initial totals remain unknown; the first confirmed snapshot does not double-count early clicks", async (t) => {
