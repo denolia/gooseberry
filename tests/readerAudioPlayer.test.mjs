@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
 
-function load(path, dependencies = {}) {
+function load(path, dependencies = {}, clock = globalThis) {
   const code = ts.transpileModule(
     readFileSync(new URL(path, import.meta.url), "utf8"),
     {
@@ -16,12 +16,18 @@ function load(path, dependencies = {}) {
     },
   ).outputText;
   const exports = {};
-  new Function("require", "exports", code)((name) => {
+  const require = (name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
     assert(name in dependencies, `Unexpected dependency ${name}`);
     return dependencies[name];
-  }, exports);
+  };
+  new Function("require", "exports", "setTimeout", "clearTimeout", code)(
+    require,
+    exports,
+    clock.setTimeout,
+    clock.clearTimeout,
+  );
   return exports;
 }
 
@@ -182,6 +188,17 @@ function setup(
   };
   const timers = new Map();
   let timerId = 0;
+  // Only track playback delays. PGlite also schedules timers in this process.
+  const playerClock = {
+    setTimeout(callback, delay) {
+      const id = ++timerId;
+      timers.set(id, { callback, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+  };
   const storage = new Map();
   if (storedSettings)
     storage.set("readerAudioSettings:v1", JSON.stringify(storedSettings));
@@ -195,14 +212,6 @@ function setup(
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
     },
-  });
-  t.mock.method(globalThis, "setTimeout", (callback, delay) => {
-    const id = ++timerId;
-    timers.set(id, { callback, delay });
-    return id;
-  });
-  t.mock.method(globalThis, "clearTimeout", (id) => {
-    timers.delete(id);
   });
   const originalAudio = globalThis.Audio;
   globalThis.Audio = class {
@@ -262,7 +271,7 @@ function setup(
   });
   t.mock.method(URL, "revokeObjectURL", (url) => revoked.push(url));
   const jsx = (type, props) => ({ type, props });
-  const component = load("../src/components/analyzer/ReaderAudioPlayer.tsx", {
+  const dependencies = {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
     "next/link": { __esModule: true, default: "a" },
@@ -283,7 +292,12 @@ function setup(
       },
     },
     "@/components/ui/Languages": languages,
-  });
+  };
+  const component = load(
+    "../src/components/analyzer/ReaderAudioPlayer.tsx",
+    dependencies,
+    playerClock,
+  );
   function render(props = {}) {
     assert(mounted, "Cannot render an unmounted reader");
     Object.assign(currentProps, props);
