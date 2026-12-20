@@ -347,6 +347,10 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       react: { ...react, lazy: () => Inspector, Suspense: "suspense" },
       ...display,
       "./StudyAnswer": { StudyAnswer, StudyDetails },
+      "./StudyCardEditorDialog": { StudyCardEditorDialog: "editor-dialog" },
+      "@/lib/vocabulary/studyFields": loadSourceModule(
+        "src/lib/vocabulary/studyFields.ts",
+      ),
       "lucide-react": {
         BookOpen: "svg",
         Leaf: "svg",
@@ -447,7 +451,10 @@ function queueToggle(tree) {
   return nodes(
     tree,
     (node) =>
-      node.type === "button" && node.props["aria-expanded"] !== undefined,
+      node.type === "button" &&
+      ["Inspect queue (shows answers)", "Hide queue"].includes(
+        node.props["aria-label"],
+      ),
   )[0];
 }
 
@@ -1939,4 +1946,147 @@ test("undoing an ignored failed save allows the corrected exercise back into lat
       .includes(fixture.id),
   );
   assert.equal(session.submissions.length, 2);
+});
+
+const editedNote = {
+  id: "shared-note",
+  original: "muoto",
+  translation: "форма",
+  contentKind: "word",
+  wordDetails: { forms: [], alternativeTranslations: [] },
+  examplePairs: [
+    { sample: "Ensimmäinen.", translation: "Первый." },
+    { sample: "Toinen.", translation: "Второй." },
+  ],
+  studyExampleIndex: 1,
+};
+function openActions(session) {
+  const button = nodes(
+    session.render(),
+    (node) => node.props["aria-label"] === "Card actions",
+  )[0];
+  button.props.onClick();
+  return nodes(
+    session.render(),
+    (node) => node.type === "button" && text(node) === "Edit card",
+  )[0];
+}
+function openEditor(session) {
+  const edit = openActions(session);
+  assert.equal(edit.props.disabled, false);
+  edit.props.onClick();
+  return nodes(session.render(), (node) => node.type === "editor-dialog")[0]
+    .props;
+}
+test("cancel and save during typing preserve the draft and presentation, and refresh buffered siblings", async (t) => {
+  const first = {
+    ...fixture,
+    templateKey: "type_answer",
+    wordSetItemId: editedNote.id,
+  };
+  const sibling = {
+    ...first,
+    id: "example",
+    templateKey: "example",
+    state: { state: FsrsCardState.New },
+  };
+  const session = setup(t, [first, sibling]);
+  const input = (tree) => nodes(tree, (node) => node.type === "input")[0];
+  input(await session.ready()).props.onChange({
+    target: { value: "my draft" },
+  });
+  const edit = openActions(session);
+  session.key(" ");
+  edit.props.onClick();
+  let dialog = nodes(
+    session.render(),
+    (node) => node.type === "editor-dialog",
+  )[0].props;
+  assert.equal(dialog.itemId, editedNote.id);
+  assert.equal(dialog.setId, first.wordSetId);
+  session.key("Enter");
+  session.key("p");
+  dialog.onCancel();
+  assert.equal(input(session.render()).props.value, "my draft");
+  assert.equal(session.audioPlays, 0);
+  openEditor(session).onSaved(editedNote);
+  assert.equal(input(await session.ready()).props.value, "my draft");
+  assert.equal(session.submissions.length, 0);
+  assert.equal(session.activations.length, 1);
+  session.key(" ");
+  let tree = session.render();
+  assert.match(text(tree), /muoto/);
+  openEditor(session).onSaved({ ...editedNote, original: "muotoilu" });
+  tree = await session.ready();
+  assert.match(text(tree), /muotoilu/);
+  assert.equal(input(tree), undefined);
+  session.key("2");
+  tree = await session.ready();
+  assert.equal(
+    session.submissions[0].exposureId,
+    session.activations[0].exposureId,
+  );
+  assert.match(text(tree), /Второй\./);
+});
+
+test("disabling visible example recall advances without grading and ignores a late refill", async (t) => {
+  const first = {
+    ...fixture,
+    templateKey: "example",
+    wordSetItemId: editedNote.id,
+  };
+  const other = { ...fixture, id: "other", original: "other word" };
+  const stale = Promise.withResolvers();
+  let refills = 0;
+  const session = setup(t, [first, other], ReviewMode.Simple, {
+    loadQueue: () => (++refills === 1 ? stale.promise : { cards: [] }),
+    filter: "due_only",
+  });
+  await session.ready();
+  session.focus();
+  openEditor(session).onSaved({ ...editedNote, studyExampleIndex: null });
+  const tree = session.render();
+  assert.match(text(tree), /other word/);
+  stale.resolve({ cards: [first] });
+  await session.ready();
+  assert.equal(refills, 2);
+  assert.match(
+    session.requests.filter((r) => r.url.includes("/queue")).at(-1).url,
+    /due_only/,
+  );
+  assert.equal(session.submissions.length, 0);
+  session.key(" ");
+  session.render();
+  session.key("2");
+  assert.match(text(await session.ready()), /caught up/);
+});
+
+test("editing a sibling waits for its pending grade, and Undo stays in the panel", async (t) => {
+  const saving = Promise.withResolvers();
+  const first = { ...fixture, wordSetItemId: editedNote.id };
+  const second = {
+    ...first,
+    id: "sibling",
+    templateKey: "production",
+    state: { state: FsrsCardState.New },
+  };
+  const session = setup(t, [first, second], ReviewMode.Simple, {
+    saveReview: () => saving.promise,
+  });
+  await session.ready();
+  session.key(" ");
+  session.render();
+  session.key("2");
+  await nextTick();
+  assert.equal(openActions(session).props.disabled, true);
+  session.key("z", { ctrlKey: true });
+  assert.equal(session.undos.length, 0);
+  saving.resolve({});
+  const tree = await session.ready();
+  assert.equal(
+    nodes(tree, (n) => n.type === "button" && text(n) === "Edit card")[0].props
+      .disabled,
+    false,
+  );
+  assert.equal(undoButton(panel(tree)).props.disabled, false);
 });

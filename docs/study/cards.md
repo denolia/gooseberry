@@ -32,6 +32,17 @@ If the chosen pair is removed or becomes incomplete, the first remaining
 complete pair takes its place. With none left, recall pauses. Switching pairs
 resumes the same exercise with its existing history.
 
+## Edit during study
+
+Choose **⋮ → Edit card** to open the saved note, including its answer. You can
+switch the example, select **No example**, or edit the wording. **Cancel** returns
+to the same prompt and typed draft. **Save changes** updates the current exercise
+and other exercises for this note in the queue. If the edit disables the current
+exercise, study advances without recording a rating.
+
+When a rating for this note is still saving, Edit card becomes available after
+the save finishes. If the save fails, use **Retry** or **Ignore** in the study view.
+
 ## After reveal
 
 Word answers can include forms and the selected example. Phrases omit forms.

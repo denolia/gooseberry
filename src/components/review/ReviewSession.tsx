@@ -1,5 +1,5 @@
 "use client";
-import type { StudyContent } from "@/lib/vocabulary/studyFields";
+import { studyContent, type StudyContent } from "@/lib/vocabulary/studyFields";
 import type { UiMessage } from "@/i18n/messages";
 import { messageFromError, errorFromResponse } from "@/i18n/errors";
 
@@ -17,7 +17,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { BookOpen, Leaf, ListOrdered, Repeat2, Undo2, X } from "lucide-react";
+import {
+  BookOpen,
+  EllipsisVertical,
+  Leaf,
+  ListOrdered,
+  Repeat2,
+  Undo2,
+  X,
+} from "lucide-react";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
 import { BottomPanelLayout } from "@/components/ui/BottomPanelLayout";
 import { isNewState, reviewControls } from "@/lib/review/controls";
@@ -39,10 +47,13 @@ import {
 } from "@/lib/review/scope";
 import {
   getStudyCardTemplate,
+  getApplicableNoteTemplateKeys,
   type StudyCardTemplateKey,
 } from "@/lib/review/templates";
 import { exerciseFieldLanguage } from "./exercises";
 import { StudyAnswer, StudyDetails } from "./StudyAnswer";
+import type { SavedNote } from "@/components/anki/noteClient";
+import { StudyCardEditorDialog } from "./StudyCardEditorDialog";
 import styles from "./ReviewSession.module.css";
 import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
 import { useStudyActivity } from "./useStudyActivity";
@@ -93,6 +104,11 @@ type ReviewSubmission = {
   durationMs: number;
 };
 
+type QueuedReview = ReviewSubmission & {
+  wordSetItemId: string;
+  introduction: boolean;
+};
+
 type AnswerHistoryEntry = {
   card: ReviewCard;
   submission: ReviewSubmission;
@@ -117,6 +133,9 @@ export function ReviewSession({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [cards, setCards] = useState<ReviewCard[]>([]);
+  const [cardAction, setCardAction] = useState<"menu" | "editor" | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuContainer = useRef<HTMLDivElement>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -127,7 +146,7 @@ export function ReviewSession({
   const [revealed, setRevealed] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState("");
   const [error, setError] = useState<UiMessage | null>(null);
-  const [failedReviews, setFailedReviews] = useState<ReviewSubmission[]>([]);
+  const [failedReviews, setFailedReviews] = useState<QueuedReview[]>([]);
   const [undoCount, setUndoCount] = useState(0);
   const [undoing, setUndoing] = useState(false);
   const [undoPending, setUndoPending] = useState(false);
@@ -145,10 +164,25 @@ export function ReviewSession({
   const activity = useStudyActivity(studyDay);
   const { addReview, startSave, completeSave, failSave } = activity;
   const cardsRef = useRef<ReviewCard[]>([]);
-  const pendingReviewsRef = useRef(
-    new Map<string, { studyCardId: string; introduction: boolean }>(),
+  type PendingReview = Pick<
+    QueuedReview,
+    "studyCardId" | "wordSetItemId" | "introduction"
+  >;
+  const [pendingReviews, setPendingReviews] = useState(
+    new Map<string, PendingReview>(),
   );
-  const failedReviewsRef = useRef<ReviewSubmission[]>([]);
+  const pendingReviewsRef = useRef(pendingReviews);
+  const updatePendingReview = useCallback(
+    (id: string, review?: PendingReview) => {
+      const next = new Map(pendingReviewsRef.current);
+      if (review) next.set(id, review);
+      else next.delete(id);
+      pendingReviewsRef.current = next;
+      setPendingReviews(next);
+    },
+    [],
+  );
+  const failedReviewsRef = useRef<QueuedReview[]>([]);
   const ignoredCardIdsRef = useRef(new Set<string>());
   const scheduledReviewsRef = useRef(new Map<string, string>());
   const loadingQueueRef = useRef(false);
@@ -252,7 +286,7 @@ export function ReviewSession({
   );
 
   const updateFailedReviews = useCallback(
-    (update: (current: ReviewSubmission[]) => ReviewSubmission[]) => {
+    (update: (current: QueuedReview[]) => QueuedReview[]) => {
       const next = update(failedReviewsRef.current);
       failedReviewsRef.current = next;
       setFailedReviews(next);
@@ -422,10 +456,12 @@ export function ReviewSession({
   });
 
   const sendReview = useCallback(
-    async (submission: ReviewSubmission, introduction = false) => {
+    async (review: QueuedReview) => {
+      const { wordSetItemId, introduction, ...submission } = review;
       if (cancelledReviewsRef.current.has(submission.reviewId)) return;
-      pendingReviewsRef.current.set(submission.reviewId, {
+      updatePendingReview(submission.reviewId, {
         studyCardId: submission.studyCardId,
+        wordSetItemId,
         introduction,
       });
       startSave(submission.reviewId);
@@ -456,18 +492,18 @@ export function ReviewSession({
             );
           }
         });
-        pendingReviewsRef.current.delete(submission.reviewId);
+        updatePendingReview(submission.reviewId);
         if (cancelledReviewsRef.current.has(submission.reviewId)) return;
         completeSave(submission.reviewId, creditedDate);
         void queryClient.invalidateQueries({ queryKey: ["wordSets"] });
       } catch {
-        pendingReviewsRef.current.delete(submission.reviewId);
+        updatePendingReview(submission.reviewId);
         if (cancelledReviewsRef.current.has(submission.reviewId)) return;
         failSave(submission.reviewId);
         updateFailedReviews((current) =>
           current.some(({ reviewId }) => reviewId === submission.reviewId)
             ? current
-            : [...current, submission],
+            : [...current, review],
         );
       } finally {
         if (
@@ -483,6 +519,7 @@ export function ReviewSession({
       loadCards,
       queryClient,
       updateFailedReviews,
+      updatePendingReview,
       startSave,
       completeSave,
       failSave,
@@ -598,7 +635,11 @@ export function ReviewSession({
       shownAt.current = performance.now();
       window.scrollTo({ top: 0, behavior: "instant" });
       const introduction = isNewState(card.state.state);
-      void sendReview(submission, introduction);
+      void sendReview({
+        ...submission,
+        wordSetItemId: card.wordSetItemId,
+        introduction,
+      });
 
       if (shouldRefillReviewQueue(remainingCards, !introduction)) {
         void loadCards();
@@ -708,7 +749,7 @@ export function ReviewSession({
       }
       const result = outcome.result;
       cancelledReviewsRef.current.add(entry.submission.reviewId);
-      pendingReviewsRef.current.delete(entry.submission.reviewId);
+      updatePendingReview(entry.submission.reviewId);
       updateFailedReviews((current) =>
         current.filter(
           (review) => review.reviewId !== entry.submission.reviewId,
@@ -781,14 +822,79 @@ export function ReviewSession({
     completeSave,
     failSave,
     updateFailedReviews,
+    updatePendingReview,
     clearExposure,
     acceptStudyDay,
     queryClient,
     loadCards,
   ]);
 
+  function closeCardActions() {
+    setCardAction(null);
+    menuButton.current?.focus();
+  }
+
+  function applyEditedNote(note: SavedNote) {
+    const allowed = getApplicableNoteTemplateKeys(note);
+    const content = {
+      original: note.original,
+      translation: note.translation,
+      ...studyContent(note),
+    };
+    const previous = cardsRef.current;
+    const updated = previous.flatMap((exercise) => {
+      if (exercise.wordSetItemId !== note.id) return [exercise];
+      return allowed.includes(exercise.templateKey)
+        ? [{ ...exercise, ...content }]
+        : [];
+    });
+    for (const { card: exercise } of historyRef.current) {
+      if (
+        exercise.wordSetItemId === note.id &&
+        !allowed.includes(exercise.templateKey)
+      )
+        scheduledReviewsRef.current.delete(exercise.id);
+    }
+    queueGenerationRef.current++;
+    if (previous[0]?.id !== updated[0]?.id) {
+      clearExposure();
+      presentedCardIdRef.current = null;
+      const next = updated[0];
+      const draft = next && draftsRef.current.get(next.id);
+      setTypedAnswer(draft?.typedAnswer ?? "");
+      setRevealed(draft?.revealed ?? false);
+      revealedCardIdRef.current = draft?.revealed ? next.id : null;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    updateCards(updated);
+    closeCardActions();
+    void queryClient.invalidateQueries({ queryKey: ["wordSets"] });
+    void loadCards();
+  }
+
+  useEffect(() => {
+    if (cardAction !== "menu") return;
+    const dismissOutside = (event: PointerEvent | FocusEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menuContainer.current?.contains(event.target)
+      )
+        setCardAction(null);
+    };
+    window.addEventListener("pointerdown", dismissOutside);
+    window.addEventListener("focusin", dismissOutside);
+    return () => {
+      window.removeEventListener("pointerdown", dismissOutside);
+      window.removeEventListener("focusin", dismissOutside);
+    };
+  }, [cardAction]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (cardAction) {
+        if (cardAction === "menu" && event.key === "Escape") closeCardActions();
+        return;
+      }
       const editing =
         event.target instanceof Element &&
         event.target.closest("input, select, textarea, [contenteditable]");
@@ -850,7 +956,15 @@ export function ReviewSession({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [card, revealAnswer, revealed, reviewMode, submitRating, undoLastAnswer]);
+  }, [
+    cardAction,
+    card,
+    revealAnswer,
+    revealed,
+    reviewMode,
+    submitRating,
+    undoLastAnswer,
+  ]);
 
   const undoButton = (
     <button
@@ -1027,6 +1141,9 @@ export function ReviewSession({
     );
   }
 
+  const gradeUnsettled = [...pendingReviews.values(), ...failedReviews].some(
+    (review) => review.wordSetItemId === card.wordSetItemId,
+  );
   const newCard = isNewState(card.state.state);
   const PhaseIcon = newCard ? BookOpen : Repeat2;
   const controls = reviewControls(card.state.state, reviewMode);
@@ -1138,15 +1255,60 @@ export function ReviewSession({
             </p>
           </div>
           <div className={styles.headerHud}>{activitySummary}</div>
-          <Link
-            className={styles.exitButton}
-            href="/anki"
-            aria-label={t("reviewSession.endSession")}
-            title={t("reviewSession.endSession")}
-          >
-            <X size={20} aria-hidden="true" />
-          </Link>
+          <div className={styles.headerActions}>
+            <div className={styles.actionMenu} ref={menuContainer}>
+              <button
+                type="button"
+                className={styles.exitButton}
+                ref={menuButton}
+                aria-label={t("reviewSession.cardActions")}
+                aria-expanded={cardAction === "menu"}
+                disabled={undoPending}
+                onClick={() =>
+                  setCardAction(cardAction === "menu" ? null : "menu")
+                }
+              >
+                <EllipsisVertical size={20} aria-hidden="true" />
+              </button>
+              {cardAction === "menu" && (
+                <div className={styles.menuItems}>
+                  <button
+                    type="button"
+                    disabled={gradeUnsettled}
+                    onClick={() => {
+                      menuButton.current?.focus();
+                      setCardAction("editor");
+                    }}
+                  >
+                    {t("wordSetManager.editCard")}
+                  </button>
+                  {gradeUnsettled && (
+                    <small role="status">
+                      {t("reviewSession.finishGradeBeforeEdit")}
+                    </small>
+                  )}
+                </div>
+              )}
+            </div>
+            <Link
+              className={styles.exitButton}
+              href="/anki"
+              aria-label={t("reviewSession.endSession")}
+              title={t("reviewSession.endSession")}
+            >
+              <X size={20} aria-hidden="true" />
+            </Link>
+          </div>
         </header>
+        {cardAction === "editor" && (
+          <StudyCardEditorDialog
+            key={card.wordSetItemId}
+            setId={card.wordSetId}
+            itemId={card.wordSetItemId}
+            onSaved={applyEditedNote}
+            onCancel={closeCardActions}
+          />
+        )}
 
         <article
           key={card.presentationId ?? card.id}

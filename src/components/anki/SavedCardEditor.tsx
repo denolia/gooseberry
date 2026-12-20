@@ -50,6 +50,7 @@ export function SavedCardEditor({
   return (
     <form
       className={styles.form}
+      aria-busy={busy}
       onSubmit={(event) => {
         event.preventDefault();
         void save();

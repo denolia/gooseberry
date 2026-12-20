@@ -24,6 +24,10 @@ The note still counts as seen today. You can correct the restored answer
 without making other deferred reviews available. Revealing an answer, typing
 and listening are separate from rating and add no undo steps.
 
+Editing a card adds no undo step. If you edit a note and then undo its last
+rating, the exercise uses the saved wording. If the edit disabled the exercise,
+Undo reverses the rating and study continues with the next available exercise.
+
 ## If a save is still pending
 
 Undo works before a save finishes. A late save or duplicate retry cannot bring
