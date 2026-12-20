@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { createWordSet, listWordSets } from "@/db/wordSetRepo";
 import { getWordSetReviewStats } from "@/db/reviewStatsRepo";
+import { requestTimeZone } from "@/lib/review/timeZone";
 import { z } from "zod";
 import {
   isSourceLanguageCode,
@@ -19,7 +20,7 @@ const CreateWordSetSchema = z.object({
 });
 
 // GET /api/word-sets - List all word sets for current user
-export async function GET() {
+export async function GET(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json(
@@ -31,7 +32,11 @@ export async function GET() {
   try {
     const [sets, reviewStats] = await Promise.all([
       listWordSets(session.user.id),
-      getWordSetReviewStats({ userId: session.user.id, now: new Date() }),
+      getWordSetReviewStats({
+        userId: session.user.id,
+        now: new Date(),
+        timeZone: requestTimeZone(request),
+      }),
     ]);
     const statsBySetId = new Map(
       reviewStats.map((stats) => [stats.wordSetId, stats]),

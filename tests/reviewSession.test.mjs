@@ -11,6 +11,7 @@ import {
   ReviewRating,
 } from "../src/lib/review/model.ts";
 import * as templates from "../src/lib/review/templates.ts";
+import * as timeZone from "../src/lib/review/timeZone.ts";
 
 function transpile(path, dependencies = {}, nodeEnv = "production") {
   const code = ts.transpileModule(
@@ -27,6 +28,7 @@ function transpile(path, dependencies = {}, nodeEnv = "production") {
   const require = (name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
+    if (name === "@/lib/review/timeZone") return timeZone;
     if (name in dependencies) return dependencies[name];
     throw new Error(`Unexpected dependency ${name}`);
   };
@@ -1386,6 +1388,41 @@ test("an exposure request that keeps failing does not block rating or advancing"
     "next word",
   ]);
   assert.equal(session.submissions.length, 1);
+});
+
+test("travel keeps the open answer and rechecks waiting cards in the new device zone", async (t) => {
+  let zone = "Europe/Berlin";
+  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+  t.mock.method(Intl.DateTimeFormat.prototype, "resolvedOptions", function () {
+    return { ...resolvedOptions.call(this), timeZone: zone };
+  });
+  const session = setup(
+    t,
+    [fixture, { ...fixture, id: "old", original: "old" }],
+    ReviewMode.Simple,
+    {
+      loadQueue: () => ({
+        cards: [{ ...fixture, id: "eligible", original: "eligible" }],
+      }),
+    },
+  );
+  await session.ready();
+  const header = (request) => request.options.headers.get("X-Study-Time-Zone");
+  assert.equal(header(session.requests[0]), zone);
+  session.key(" ");
+  session.render();
+  const previous = session.requests.length;
+  zone = "America/Los_Angeles";
+  session.focus();
+  assert(text(await session.ready()).includes(fixture.translation));
+  session.key("2");
+  const next = await session.ready();
+  assert.deepEqual(nodes(next, (node) => node.type === "h2").map(text), [
+    "eligible",
+  ]);
+  assert.equal(session.submissions.length, 1);
+  for (const request of session.requests.slice(previous))
+    assert.equal(header(request), zone);
 });
 
 test("the 2 am rollover renews a visible prompt without clearing the revealed answer", async (t) => {

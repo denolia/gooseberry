@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "@typescript/typescript6";
 import * as tsFsrs from "ts-fsrs";
+import * as timeZone from "../src/lib/review/timeZone.ts";
 import * as studyFields from "../src/lib/vocabulary/studyFields.ts";
 import * as templates from "../src/lib/review/templates.ts";
 import { mapping } from "./helpers/importMapping.mjs";
@@ -27,6 +28,7 @@ function load(path, dependencies = {}) {
   new Function("require", "exports", code)((name) => {
     if (name === "@/i18n/errors") return messageErrors;
     if (name === "@/i18n/client") return i18n;
+    if (name === "@/lib/review/timeZone") return timeZone;
     assert(name in dependencies, `Unexpected import ${name}`);
     return dependencies[name];
   }, exports);

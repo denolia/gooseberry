@@ -4,6 +4,7 @@ import { MessageError } from "@/i18n/errors";
 import { useCallback, useEffect, useRef } from "react";
 import type { StudyDay, StudyExposurePermission } from "@/lib/review/exposure";
 import { withAutomaticRetries } from "@/lib/review/retry";
+import { fetchStudy } from "@/lib/review/timeZone";
 
 export type ActivatedStudyCard<T> = {
   card: T;
@@ -18,7 +19,7 @@ async function recordPresentation<T>(
   attempt: Presentation,
 ): Promise<ActivatedStudyCard<T> | null> {
   return withAutomaticRetries(async () => {
-    const response = await fetch("/api/study/activate", {
+    const response = await fetchStudy("/api/study/activate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

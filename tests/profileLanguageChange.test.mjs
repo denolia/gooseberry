@@ -86,7 +86,6 @@ for (const [from, to] of [
         uiLocale: to,
         reviewMode: "simple",
         newWordsPerDay: 20,
-        studyTimeZone: "Europe/Berlin",
       },
     });
     ui.response.resolve(Response.json({ preferences: { uiLocale: to } }));

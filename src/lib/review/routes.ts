@@ -19,6 +19,7 @@ import {
 import { previewRatings } from "@/lib/review/fsrs";
 import { ReviewRatingSchema } from "@/lib/review/model";
 import { getStudyDay, serializeStudyDay } from "@/db/studyDay";
+import { requestTimeZone } from "@/lib/review/timeZone";
 import { recordDisplayedStudyCardExposure } from "@/db/studyExposureRepo";
 import {
   assertOwnedStudyScope,
@@ -77,7 +78,11 @@ export async function getStudyQueue(request: Request, wordSetId?: string) {
     );
     await assertOwnedStudyScope(session.user.id, scope);
     const now = new Date();
-    const studyDay = await getStudyDay(session.user.id, now);
+    const studyDay = await getStudyDay(
+      session.user.id,
+      now,
+      requestTimeZone(request),
+    );
     const cards = await getDueReviewCards({
       userId: session.user.id,
       scope,
@@ -153,12 +158,18 @@ export async function submitStudyReview(request: Request, wordSetId?: string) {
       ? parseSingleSetId(wordSetId)
       : await getOwnedStudyCardSet(session.user.id, input.studyCardId);
     const now = new Date();
+    const studyDay = await getStudyDay(
+      session.user.id,
+      now,
+      requestTimeZone(request),
+    );
     const state = await recordReview({
       userId: session.user.id,
       wordSetId: id,
       studyCardId: input.studyCardId,
       exposureId: input.exposureId,
       now,
+      studyDay,
       reviewEventId: input.reviewId,
       rating: input.rating,
       sessionId: input.sessionId,
@@ -166,13 +177,12 @@ export async function submitStudyReview(request: Request, wordSetId?: string) {
       reviewedAt: new Date(input.reviewedAt),
     });
 
-    const day = await getStudyDay(session.user.id, now);
     const nextAvailableAt = await getRecordedCardAvailableAt({
       userId: session.user.id,
       wordSetId: id,
       studyCardId: input.studyCardId,
       state,
-      studyDay: day,
+      studyDay,
     });
     const activityCredit = await getStudyActivityCredit(
       session.user.id,
@@ -250,6 +260,11 @@ export async function undoStudyReview(request: Request) {
     const now = new Date();
     const result = await undoReview({
       ...input,
+      studyDay: await getStudyDay(
+        session.user.id,
+        now,
+        requestTimeZone(request),
+      ),
       userId: session.user.id,
       wordSetId,
       reviewEventId: input.reviewId,
@@ -317,7 +332,11 @@ export async function activateStudyCard(request: Request, wordSetId?: string) {
       ? parseSingleSetId(wordSetId)
       : await getOwnedStudyCardSet(session.user.id, input.studyCardId);
     const now = new Date();
-    const studyDay = await getStudyDay(session.user.id, now);
+    const studyDay = await getStudyDay(
+      session.user.id,
+      now,
+      requestTimeZone(request),
+    );
     try {
       const result = await activateReviewCard({
         ...input,

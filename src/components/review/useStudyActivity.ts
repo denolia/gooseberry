@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import type { StudyActivity } from "@/lib/review/activity";
 import type { StudyDay } from "@/lib/review/exposure";
 import { getStudyActivityTracker } from "@/lib/review/activityCache";
+import { watchStudyDay } from "@/lib/review/timeZone";
 
 const noop = () => {};
 
@@ -25,16 +26,12 @@ export function useStudyActivity(day?: StudyDay | null) {
   const boundary = query.data?.studyDay.nextStartAt;
   useEffect(() => {
     if (!boundary) return;
-    const timer = setTimeout(
+    return watchStudyDay(
       () =>
         void client.invalidateQueries({ queryKey: ["studyActivity", userId] }),
-      Math.min(
-        2_147_483_647,
-        Math.max(1000, new Date(boundary).getTime() - Date.now()),
-      ),
+      { nextStartAt: boundary },
     );
-    return () => clearTimeout(timer);
-  }, [boundary, client, userId, query.dataUpdatedAt]);
+  }, [boundary, client, userId]);
   return {
     ...query,
     addReview: tracker?.addReview ?? noop,

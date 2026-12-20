@@ -5,7 +5,7 @@ import { FsrsCardState } from "@/lib/review/model";
 import { DEFAULT_NEW_WORDS_PER_DAY } from "@/lib/review/settings";
 import { studySetCondition, studySetSelection } from "@/db/studyScope";
 import type { StudyScope } from "@/lib/review/scope";
-import { studyDayQuery } from "@/db/studyDay";
+import type { StudyDayContext } from "@/db/studyDay";
 
 type StudySelection = {
   userId: string;
@@ -16,13 +16,11 @@ type StudySelection = {
 
 // A word's first saved answer consumes one slot. Keep today's started words
 // alongside the rest of the allowance, even after their last new exercise.
-function availableStudyWords(input: StudySelection) {
+function availableStudyWords(input: StudySelection, day: StudyDayContext) {
   return sql`
-      WITH study_day AS (${studyDayQuery(input.userId, input.now)}), settings AS (
-        SELECT coalesce(preference.new_words_per_day, ${DEFAULT_NEW_WORDS_PER_DAY}) AS daily_limit,
-          study_day.start_at, study_day.next_start_at
+      WITH settings AS (
+        SELECT coalesce(preference.new_words_per_day, ${DEFAULT_NEW_WORDS_PER_DAY}) AS daily_limit
         FROM (SELECT 1) singleton
-        CROSS JOIN study_day
         LEFT JOIN user_preference preference ON preference.user_id = ${input.userId}
       ), progress AS (
         SELECT candidate.id, candidate.word_set_id, candidate.position,
@@ -55,8 +53,8 @@ function availableStudyWords(input: StudySelection) {
           AND ${studySetCondition(studySetSelection(input), "owned_set")}
       ), started AS (
         SELECT id, word_set_id, position,
-          coalesce(NOT imported_studied AND first_review_at >= start_at AND first_review_at < next_start_at, false) AS started_today
-        FROM progress CROSS JOIN settings
+          coalesce(NOT imported_studied AND first_review_at >= ${day.startAt} AND first_review_at < ${day.nextStartAt}, false) AS started_today
+        FROM progress
         WHERE first_review_at IS NOT NULL OR imported_studied OR projected_studied
       ), used_today AS (
         SELECT word_set_id, count(*) AS used FROM started
@@ -87,12 +85,12 @@ function availableStudyWords(input: StudySelection) {
 
 // Round-robin across sets by word, before joining exercises. Positions may be
 // sparse, and a word with no forms must keep its place when typing is done.
-export function studyQueueWords(input: StudySelection) {
+export function studyQueueWords(input: StudySelection, day: StudyDayContext) {
   return sql`
     WITH per_set AS (
       SELECT id, word_set_id, previous,
         row_number() OVER (PARTITION BY previous, word_set_id ORDER BY position, id) AS turn
-      FROM (${availableStudyWords(input)}) allowed
+      FROM (${availableStudyWords(input, day)}) allowed
     )
     SELECT id, previous,
       (row_number() OVER (PARTITION BY previous ORDER BY turn, word_set_id))::integer AS word_number,
@@ -101,7 +99,10 @@ export function studyQueueWords(input: StudySelection) {
   `;
 }
 
-export function studyWordAvailabilityCondition(input: StudySelection) {
+export function studyWordAvailabilityCondition(
+  input: StudySelection,
+  day: StudyDayContext,
+) {
   return sql<boolean>`(coalesce(${fsrsCardState.state}, 0) <> ${FsrsCardState.New}
-    OR ${wordSetItem.id} IN (SELECT id FROM (${availableStudyWords(input)}) allowed))`;
+    OR ${wordSetItem.id} IN (SELECT id FROM (${availableStudyWords(input, day)}) allowed))`;
 }

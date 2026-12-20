@@ -36,7 +36,10 @@ function setup({
         return setId;
       },
     },
-    "@/db/studyDay": { serializeStudyDay: (day) => day },
+    "@/db/studyDay": {
+      getStudyDay: async () => ({ timeZone: "UTC" }),
+      serializeStudyDay: (day) => day,
+    },
     "@/db/studyActivityRepo": {},
     "@/db/studyExposureRepo": {},
     "@/db/reviewRepo": {

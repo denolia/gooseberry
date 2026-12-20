@@ -64,13 +64,20 @@ export async function PATCH(request: Request) {
   }
 
   if (
-    (input.newWordsPerDay !== undefined &&
-      !NewWordsPerDaySchema.safeParse(input.newWordsPerDay).success) ||
-    (input.studyTimeZone !== undefined &&
-      !StudyTimeZoneSchema.safeParse(input.studyTimeZone).success)
+    input.newWordsPerDay !== undefined &&
+    !NewWordsPerDaySchema.safeParse(input.newWordsPerDay).success
   ) {
     return NextResponse.json(
-      { errorCode: "errors.choose01000NewWordsPerDayAndAValidStudy" },
+      { errorCode: "errors.invalidNewWordsPerDay" },
+      { status: 400 },
+    );
+  }
+  if (
+    input.studyTimeZone !== undefined &&
+    !StudyTimeZoneSchema.safeParse(input.studyTimeZone).success
+  ) {
+    return NextResponse.json(
+      { errorCode: "errors.chooseAValidStudyTimeZoneSuchAsEuropeBerlin" },
       { status: 400 },
     );
   }

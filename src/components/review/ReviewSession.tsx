@@ -33,6 +33,7 @@ import { REVIEW_STATE_MESSAGES } from "@/lib/review/stats";
 import { formatReviewInterval } from "@/lib/review/formatInterval";
 import type { FsrsCardStateValue, ReviewModeValue } from "@/lib/review/model";
 import { withAutomaticRetries } from "@/lib/review/retry";
+import { fetchStudy, watchStudyDay } from "@/lib/review/timeZone";
 import {
   filterExposedReviewQueue,
   mergeReviewQueue,
@@ -358,7 +359,7 @@ export function ReviewSession({
       try {
         const encodedSearch = search.toString();
         const query = encodedSearch ? `?${encodedSearch}` : "";
-        const response = await fetch(`/api/study/queue${query}`, {
+        const response = await fetchStudy(`/api/study/queue${query}`, {
           cache: "no-store",
         });
         if (!response.ok) {
@@ -476,7 +477,7 @@ export function ReviewSession({
         let creditedDate: string | undefined;
         await withAutomaticRetries(async () => {
           if (cancelledReviewsRef.current.has(submission.reviewId)) return;
-          const response = await fetch("/api/study/reviews", {
+          const response = await fetchStudy("/api/study/reviews", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(submission),
@@ -565,31 +566,23 @@ export function ReviewSession({
 
   useEffect(() => {
     if (!reviewing) return;
-    const refresh = () => {
-      void renewExposure();
-      void loadCards();
-    };
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [loadCards, renewExposure, reviewing]);
-
-  useEffect(() => {
-    if (!reviewing || !studyDay) return;
-    const timer = setTimeout(
-      () => {
-        const visible =
-          typeof document === "undefined" ||
-          document.visibilityState !== "hidden";
-        if (visible) void renewExposure();
+    return watchStudyDay(
+      (zoneChanged) => {
+        if (zoneChanged) {
+          // Keep the open prompt and undo drafts. Recheck waiting cards against
+          // the new local day before showing them.
+          queueGenerationRef.current++;
+          scheduledReviewsRef.current.clear();
+          updateCards(
+            cardsRef.current.filter((entry, index) => !index || entry.resuming),
+          );
+        }
+        void renewExposure();
         void loadCards();
       },
-      Math.min(
-        2_147_483_647,
-        Math.max(500, new Date(studyDay.nextStartAt).getTime() - Date.now()),
-      ),
+      { nextStartAt: studyDay?.nextStartAt, refreshOnFocus: true },
     );
-    return () => clearTimeout(timer);
-  }, [studyDay, loadCards, renewExposure, reviewing]);
+  }, [studyDay?.nextStartAt, loadCards, renewExposure, reviewing, updateCards]);
 
   const revealAnswer = useCallback(() => {
     if (!card || undoRequestRef.current) return;
@@ -711,7 +704,7 @@ export function ReviewSession({
     setUndoError(null);
     try {
       const outcome = await withAutomaticRetries(async () => {
-        const response = await fetch("/api/study/reviews/undo", {
+        const response = await fetchStudy("/api/study/reviews/undo", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           keepalive: true,

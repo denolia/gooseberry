@@ -2,6 +2,7 @@
 import { MessageError } from "@/i18n/errors";
 
 import { useQuery } from "@tanstack/react-query";
+import { fetchStudy } from "@/lib/review/timeZone";
 
 export type WordSetOption = {
   id: string;
@@ -15,7 +16,7 @@ export function useWordSets(userId?: string) {
     queryKey: ["wordSets", userId],
     enabled: !!userId,
     queryFn: async (): Promise<WordSetOption[]> => {
-      const response = await fetch("/api/word-sets");
+      const response = await fetchStudy("/api/word-sets");
       if (!response.ok) throw new MessageError("errors.couldNotLoadSets");
       return (await response.json()).wordSets;
     },

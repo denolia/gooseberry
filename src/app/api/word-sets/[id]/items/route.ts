@@ -10,6 +10,7 @@ import {
 } from "@/db/wordSetRepo";
 import { getTranslationsByIds } from "@/db/translationRepo";
 import { getWordSetItemReviewStats } from "@/db/reviewStatsRepo";
+import { requestTimeZone } from "@/lib/review/timeZone";
 import { noteFromTranslation } from "@/app/utils/cardDraft";
 import { TranslationResponseSchema } from "@/app/utils/translationSchema";
 import { generateAnkiGuid } from "@/lib/anki/guidGenerator";
@@ -83,7 +84,11 @@ export async function GET(
 
     const [items, reviewStats] = await Promise.all([
       getWordSetItems(id),
-      getWordSetItemReviewStats({ userId: session.user.id, wordSetId: id }),
+      getWordSetItemReviewStats({
+        userId: session.user.id,
+        wordSetId: id,
+        timeZone: requestTimeZone(request),
+      }),
     ]);
     const statsByItemId = new Map(
       reviewStats.map((stats) => [stats.wordSetItemId, stats]),

@@ -29,7 +29,7 @@ Production is still new. That's why _talo_ appears twice.
 
 ## Reading the queue
 
-- Scheduled exercises show their due time in the study time zone. New
+- Scheduled exercises show their due time in your device’s time zone. New
   exercises show **First practice**.
 - Expand a row to check its direction, [position and same-day repeat rules](order.md),
   review times and IDs. **Undo priority** marks prompts resumed after Undo.

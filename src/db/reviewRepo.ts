@@ -218,7 +218,7 @@ function rankStudyCandidates(input: ReviewQueueInput, day: StudyDayContext) {
       .from(studyCard)
       .innerJoin(wordSetItem, eq(wordSetItem.id, studyCard.wordSetItemId))
       .innerJoin(
-        sql`(${studyQueueWords(input)}) queue_word`,
+        sql`(${studyQueueWords(input, day)}) queue_word`,
         sql`queue_word.id = ${wordSetItem.id}`,
       )
       .leftJoin(
@@ -291,7 +291,7 @@ export async function getReviewQueueTiming(input: {
         AND (${fsrsCardState.dueAt} IS NULL OR ${fsrsCardState.dueAt} <= ${input.now})
         AND (${studyCard.buriedUntil} IS NULL OR ${studyCard.buriedUntil} <= ${input.now})
         AND ${studyCard.templateKey} = 'recognition'
-        AND NOT (${studyWordAvailabilityCondition(input)})
+        AND NOT (${studyWordAvailabilityCondition(input, day)})
       )`.mapWith(Number),
     })
     .from(studyCard)
@@ -389,7 +389,7 @@ export async function activateReviewCard(input: {
     input.userId,
     input.wordSetId,
     input.studyCardId,
-    input.now,
+    { now: input.now, day },
   );
   if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
   const card = toDueReviewCard(row);
@@ -439,7 +439,7 @@ export async function activateReviewCard(input: {
       eq(wordSet.id, input.wordSetId),
       eligibleStudyCardCondition(),
       availableStudyCardCondition(input.now),
-      studyWordAvailabilityCondition(input),
+      studyWordAvailabilityCondition(input, day),
       or(
         isNull(fsrsCardState.studyCardId),
         lte(fsrsCardState.dueAt, input.now),
@@ -508,12 +508,14 @@ type UndoReviewInput = {
   rating: ReviewRatingValue;
   reviewedAt: Date;
   now: Date;
+  studyDay?: StudyDayContext;
 };
 
 // The UUID-keyed tombstone is deliberately written even when the grade has not
 // arrived yet. Both writes lock the note and check cancellation inside the batch.
 export async function undoReview(input: UndoReviewInput) {
   const db = getDb();
+  const day = input.studyDay ?? (await getStudyDay(input.userId, input.now));
   const previousUndo = async () => {
     const [entry] = await db
       .select()
@@ -538,8 +540,7 @@ export async function undoReview(input: UndoReviewInput) {
       input.userId,
       input.wordSetId,
       input.studyCardId,
-      input.now,
-      { includeIneligible: true },
+      { now: input.now, day, includeIneligible: true },
     );
     if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
     const [exposure] = await db
@@ -567,7 +568,7 @@ export async function undoReview(input: UndoReviewInput) {
         (!row.buriedUntil || row.buriedUntil <= input.now) &&
         exposure.stateBefore === card.state.state &&
         exposure.repsBefore === card.state.reps,
-      studyDay: await getStudyDay(input.userId, input.now),
+      studyDay: day,
     };
   };
   const existing = await previousUndo();
@@ -583,8 +584,7 @@ export async function undoReview(input: UndoReviewInput) {
       input.userId,
       input.wordSetId,
       input.studyCardId,
-      input.now,
-      { includeIneligible: true },
+      { now: input.now, day, includeIneligible: true },
     );
     if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
     if (row.isSuspended || (row.buriedUntil && row.buriedUntil > input.now))
@@ -651,7 +651,7 @@ export async function undoReview(input: UndoReviewInput) {
       targetReview: target,
       currentState: toDueReviewCard(row).state,
       state,
-      day: await getStudyDay(input.userId, input.now),
+      day,
       expectedRevision: row.projection?.revision ?? null,
       lastReviewEventId: history.at(-1)?.id ?? null,
       rebuildMissingProjection: true,
@@ -683,6 +683,7 @@ export async function recordReview(input: {
   durationMs?: number;
   exposureId: string;
   now?: Date;
+  studyDay?: StudyDayContext;
   sessionId?: string;
 }): Promise<FsrsStateProjection> {
   await assertReviewNotUndone(input);
@@ -695,7 +696,7 @@ export async function recordReview(input: {
   if (!Number.isFinite(skew) || skew > 5 * 60_000 || skew < -24 * 60 * 60_000) {
     throw new ReviewCardNotDueError("errors.reviewTimestampOutsideWindow");
   }
-  const activityDay = await getStudyDay(input.userId, now);
+  const activityDay = input.studyDay ?? (await getStudyDay(input.userId, now));
 
   for (let attempt = 0; attempt < MAX_REVIEW_WRITE_ATTEMPTS; attempt += 1) {
     const row = await getOwnedReviewCard(
@@ -733,12 +734,11 @@ export async function recordReview(input: {
     if (!permission && input.exposureId) {
       // A rating may arrive before its best-effort display request. Create the
       // same presentation receipt here without waiting for that marker write.
-      const now = input.now ?? input.reviewedAt;
       permission = await persistStudyExposure({
         ...input,
         now,
         wordSetItemId: row.wordSetItemId,
-        day: await getStudyDay(input.userId, now),
+        day: activityDay,
         stateBefore: currentState.state,
         repsBefore: currentState.reps,
         enforceExposureGate: false,
@@ -749,7 +749,7 @@ export async function recordReview(input: {
           eq(wordSet.id, input.wordSetId),
           eligibleStudyCardCondition(),
           availableStudyCardCondition(now),
-          studyWordAvailabilityCondition({ ...input, now }),
+          studyWordAvailabilityCondition({ ...input, now }, activityDay),
           row.projection
             ? eq(fsrsCardState.revision, row.projection.revision)
             : isNull(fsrsCardState.studyCardId),
@@ -892,11 +892,11 @@ async function getRecordedReviewState(input: {
 function baseCardQuery(
   userId: string,
   {
-    allowanceNow,
+    allowance,
     wordSetId,
     ranked,
   }: {
-    allowanceNow?: Date;
+    allowance?: { now: Date; day: StudyDayContext };
     wordSetId?: string;
     ranked?: ReturnType<typeof rankStudyCandidates>;
   } = {},
@@ -924,12 +924,11 @@ function baseCardQuery(
       studyExampleIndex: wordSetItem.studyExampleIndex,
       introducedAt: studyCard.createdAt,
       baseline: studyCardImportBaseline.baselineState,
-      allowanceAllowed: allowanceNow
-        ? studyWordAvailabilityCondition({
-            userId,
-            wordSetId,
-            now: allowanceNow,
-          })
+      allowanceAllowed: allowance
+        ? studyWordAvailabilityCondition(
+            { userId, wordSetId, now: allowance.now },
+            allowance.day,
+          )
         : sql<boolean>`true`,
       lastExposedAt: wordSetItem.lastExposedAt,
       isSuspended: studyCard.isSuspended,
@@ -972,16 +971,15 @@ async function getOwnedReviewCard(
   userId: string,
   wordSetId: string,
   studyCardId: string,
-  now?: Date,
-  { includeIneligible = false } = {},
+  options?: { now: Date; day: StudyDayContext; includeIneligible?: boolean },
 ): Promise<ReviewCardRow | null> {
-  const [row] = await baseCardQuery(userId, { allowanceNow: now, wordSetId })
+  const [row] = await baseCardQuery(userId, { allowance: options, wordSetId })
     .where(
       and(
         eq(wordSet.userId, userId),
         eq(wordSet.id, wordSetId),
         eq(studyCard.id, studyCardId),
-        includeIneligible ? undefined : eligibleStudyCardCondition(),
+        options?.includeIneligible ? undefined : eligibleStudyCardCondition(),
       ),
     )
     .limit(1);

@@ -190,19 +190,19 @@ test("empty, suspended and buried words do not occupy the new-word cohort", asyn
 });
 
 test("the saved study timezone resets at resolved local 2 am, including DST boundaries", async () => {
-  for (const midnight of ["2026-03-29T01:00:00Z", "2026-10-25T01:00:00Z"]) {
+  for (const reset of ["2026-03-29T01:00:00Z", "2026-10-25T00:00:00Z"]) {
     await settings(1, "Europe/Berlin");
     const set = await makeSet(2);
-    const beforeMidnight = new Date(new Date(midnight).getTime() - 60_000);
-    const first = await queue(set, { now: beforeMidnight });
-    await answer(set, first[0], beforeMidnight);
+    const beforeReset = new Date(Date.parse(reset) - 60_000);
+    const first = await queue(set, { now: beforeReset });
+    await answer(set, first[0], beforeReset);
     assert(
-      !(await queue(set, { now: beforeMidnight })).some(
+      !(await queue(set, { now: beforeReset })).some(
         (card) => card.wordSetItemId === set.items[1].id,
       ),
     );
     assert(
-      (await queue(set, { now: new Date(midnight) })).some(
+      (await queue(set, { now: new Date(reset) })).some(
         (card) => card.wordSetItemId === set.items[1].id,
       ),
     );

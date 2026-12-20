@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { projectStudyActivity, type StudyActivity } from "./activity";
 import type { StudyDay } from "./exposure";
+import { fetchStudy } from "@/lib/review/timeZone";
 
 const REFRESH_DELAY_MS = 1000;
 const trackers = new WeakMap<QueryClient, Map<string, StudyActivityTracker>>();
@@ -38,9 +39,12 @@ class StudyActivityTracker {
   }
 
   setDay = (day?: StudyDay) => {
+    // A newer response can have an earlier local day start after travel.
     if (
       !day ||
-      (this.day && Date.parse(day.startAt) < Date.parse(this.day.startAt)) ||
+      (this.day?.serverNow &&
+        day.serverNow &&
+        day.serverNow < this.day.serverNow) ||
       (day.startAt === this.day?.startAt &&
         day.nextStartAt === this.day?.nextStartAt &&
         day.timeZone === this.day?.timeZone)
@@ -133,7 +137,7 @@ class StudyActivityTracker {
   fetch = async (signal: AbortSignal): Promise<StudyActivity> => {
     await this.waitForSaves(signal);
     const generation = this.generation;
-    const response = await fetch("/api/study/activity", {
+    const response = await fetchStudy("/api/study/activity", {
       cache: "no-store",
       signal,
     });

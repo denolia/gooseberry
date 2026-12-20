@@ -11,6 +11,7 @@ import type { UiMessage, MessageKey, Translate } from "@/i18n/messages";
 import { messageFromError, MessageError } from "@/i18n/errors";
 
 import { studyFields } from "@/lib/vocabulary/studyFields";
+import { fetchStudy } from "@/lib/review/timeZone";
 import { useI18n } from "@/i18n/client";
 
 import Link from "next/link";
@@ -363,7 +364,7 @@ export function ImportDeck() {
     queryKey: ["wordSets", userId],
     enabled: status === "authenticated" && Boolean(userId),
     queryFn: async (): Promise<ExistingSet[]> => {
-      const response = await fetch("/api/word-sets");
+      const response = await fetchStudy("/api/word-sets");
       if (!response.ok)
         throw new MessageError("errors.couldNotLoadYourExistingSets");
       const body = await response.json();

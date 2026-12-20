@@ -14,7 +14,7 @@ progress. Your Google name, email and picture are read-only in **Profile**.
 | Source and target languages                                      | Language selectors in the header | This browser. Opening a [saved text](../reader/history.md) restores its pair. |
 | [Review buttons](../study/sessions.md)                           | Profile → Review buttons         | Simple or Full for reviews                                                    |
 | [New words per day](../study/order.md#new-words-per-day-per-set) | Profile → Study set settings     | A separate allowance for each set                                             |
-| [Study time zone](../study/progress.md#the-study-day)            | Profile → Study set settings     | Daily reset across sets and devices                                           |
+| [Study time zone](../study/progress.md#the-study-day)            | Device time settings             | The study day starts automatically at 2 am local time                          |
 
 Choose **Save settings** to apply your profile changes.
 

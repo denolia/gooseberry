@@ -366,6 +366,78 @@ test("queue API rejects foreign, missing, empty and invalid scopes without falli
   assert.equal((await getQueue(`?scope=sets&set=${owned.id}`)).status, 404);
 });
 
+test("the queue, saved credit, readiness and daily limit roll over together at 2 am on the device", async (t) => {
+  const set = await makeSet({ count: 2 });
+  await client.query(
+    "INSERT INTO user_preference (user_id,new_words_per_day) VALUES ($1,1)",
+    [userId],
+  );
+  await client.exec(
+    "DELETE FROM study_card WHERE template_key <> 'recognition'",
+  );
+  const timeZone = "Asia/Kathmandu";
+  const request = async (path, body) => {
+    const method = body ? "POST" : "GET";
+    const response = await route(path)[method](
+      new Request(`http://localhost/api/study/${path}`, {
+        method,
+        headers: { "X-Study-Time-Zone": timeZone },
+        body: JSON.stringify(body),
+      }),
+    );
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  // Nepal is 5 hours 45 minutes ahead of UTC. The server date stays the same.
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-11-10T20:14:59Z"),
+  });
+  const first = cardFor(set, "recognition");
+  const display = { studyCardId: first.id, exposureId: crypto.randomUUID() };
+  const opened = await request("activate", display);
+  assert.equal(opened.studyDay.nextStartAt, "2026-11-10T20:15:00.000Z");
+  const save = (card, exposureId) =>
+    request("reviews", {
+      studyCardId: card.id,
+      exposureId,
+      reviewId: crypto.randomUUID(),
+      rating: 3,
+      reviewedAt: new Date().toISOString(),
+    });
+  const before = await save(first, display.exposureId);
+  assert.equal(before.activityCredit.timeZone, timeZone);
+  assert.equal(before.activityCredit.creditedDate, "2026-11-10");
+  assert.equal((await request("queue")).allowanceBlockedCount, 1);
+  assert.equal((await request("activity")).today.completions, 1);
+
+  t.mock.timers.tick(1000);
+  const queue = await request("queue");
+  assert.equal(queue.studyDay.creditedDate, "2026-11-11");
+  assert.equal(queue.allowanceBlockedCount, 0);
+  const next = cardFor(set, "recognition", 1);
+  assert.deepEqual(
+    queue.cards.map((card) => card.id),
+    [next.id],
+  );
+  const input = { userId, now: new Date(), timeZone };
+  const [summary] = await stats.getWordSetReviewStats(input);
+  assert.equal(summary.dueCount, 1);
+  const items = await stats.getWordSetItemReviewStats({
+    ...input,
+    wordSetId: set.id,
+  });
+  assert.equal(
+    items.find((item) => item.wordSetItemId === set.items[1].id).dueCount,
+    1,
+  );
+  assert.equal((await request("activity")).today.completions, 0);
+  // A rating can also arrive before the display marker.
+  const after = await save(next, crypto.randomUUID());
+  assert.equal(after.activityCredit.creditedDate, "2026-11-11");
+  assert.equal((await request("activity")).currentStreak, 2);
+});
+
 test("shared mutation APIs derive ownership from cards, preserve retries and reject malformed or foreign submissions", async () => {
   const owned = await makeSet();
   const foreign = await makeSet({ owner: otherId });

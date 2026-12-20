@@ -21,9 +21,10 @@ export async function getStudyActivity(
   userId: string,
   now = new Date(),
   range = 365,
+  timeZone?: string | null,
 ): Promise<StudyActivity> {
   const size = Math.max(1, Math.min(365, Math.trunc(range) || 365));
-  const day = await getStudyDay(userId, now);
+  const day = await getStudyDay(userId, now, timeZone);
   const result = await getDb().execute(sql`
     WITH daily AS (
       SELECT credited_date, count(*)::integer AS completions,

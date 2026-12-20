@@ -42,10 +42,11 @@ export async function getWordSetItemReviewStats(input: {
   userId: string;
   wordSetId: string;
   now?: Date;
+  timeZone?: string | null;
 }): Promise<WordSetItemReviewStats[]> {
   await ensureReviewProjections(input.userId, input.wordSetId);
   const now = input.now ?? new Date();
-  const day = await getStudyDay(input.userId, now);
+  const day = await getStudyDay(input.userId, now, input.timeZone);
   const rows = await getDb()
     .select({
       wordSetItemId: wordSetItem.id,
@@ -53,7 +54,7 @@ export async function getWordSetItemReviewStats(input: {
       dueCount: sql<number>`count(${studyCard.id}) FILTER (
         WHERE ${availableStudyCardCondition(now)}
           AND ${studyExposureAllowedCondition(day)}
-          AND ${studyWordAvailabilityCondition({ ...input, now })}
+          AND ${studyWordAvailabilityCondition({ ...input, now }, day)}
           AND (${fsrsCardState.studyCardId} IS NULL OR ${fsrsCardState.dueAt} <= ${now})
       )`,
       // A note summarizes eligible exercises: relearning/learning first, then
@@ -113,12 +114,13 @@ export async function getWordSetItemReviewStats(input: {
 export async function getWordSetReviewStats(input: {
   userId: string;
   now: Date;
+  timeZone?: string | null;
   scope?: StudyScope;
   filter?: StudyFilter;
 }): Promise<WordSetReviewStats[]> {
   const selection = studySetSelection(input);
   await ensureReviewProjections(input.userId, selection);
-  const day = await getStudyDay(input.userId, input.now);
+  const day = await getStudyDay(input.userId, input.now, input.timeZone);
   const rows = await getDb()
     .select({
       wordSetId: wordSet.id,
@@ -128,7 +130,7 @@ export async function getWordSetReviewStats(input: {
         WHERE ${availableStudyCardCondition(input.now)}
           AND ${studyFilterCondition(input.filter)}
           AND ${studyExposureAllowedCondition(day)}
-          AND ${studyWordAvailabilityCondition(input)}
+          AND ${studyWordAvailabilityCondition(input, day)}
           AND (${fsrsCardState.studyCardId} IS NULL OR ${fsrsCardState.dueAt} <= ${input.now})
       )`,
     })

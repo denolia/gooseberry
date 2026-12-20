@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getStudyActivity } from "@/db/studyActivityRepo";
+import { requestTimeZone } from "@/lib/review/timeZone";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -24,7 +25,12 @@ export async function GET(request: Request) {
   }
   try {
     return NextResponse.json(
-      await getStudyActivity(session.user.id, new Date(), Number(raw)),
+      await getStudyActivity(
+        session.user.id,
+        new Date(),
+        Number(raw),
+        requestTimeZone(request),
+      ),
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {

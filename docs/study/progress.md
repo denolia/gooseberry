@@ -26,12 +26,17 @@ server accepts it.
 
 ## The study day
 
-The day starts at **2 am** in the study time zone saved in **Profile**. The
-default is UTC. The same boundary governs daily counts, streaks,
-[new words and same-day repeats](order.md). If daylight saving time skips
-2 am, the reset moves past the gap. If 2 am occurs twice, the later one applies.
+Your study day starts at **2 am in your device’s time zone**. An answer at
+1:59 am counts toward yesterday. At 2 am, today’s counts start, each set’s
+[new-word allowance](order.md#new-words-per-day-per-set) resets and due
+[repeats](order.md) can return. Your streak follows the same schedule.
 
-Changing the zone takes effect at the next reset in the old zone. The following
-day ends at the next 2 am in the new zone, so it can be shorter. Earlier answers
-keep their dates. Travel can repeat a date, which combines its counts, or skip
-a date, which breaks a streak.
+Gooseberry follows your device when you change time zones. **Stats** shows
+the active zone. If the browser can’t report one, Gooseberry uses your
+previously saved zone or UTC.
+
+Earlier answers keep their dates. If travel repeats a date, its answers
+count together. A skipped date can break a streak.
+
+If the clock jumps from 1:59 am to 3 am, the day starts at 3 am.
+If 2 am happens twice, only the first one starts a new day.

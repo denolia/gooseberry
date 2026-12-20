@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as nextIntl from "next-intl";
 import ts from "@typescript/typescript6";
 import * as reviewModel from "../../src/lib/review/model.ts";
-import * as reviewSettings from "../../src/lib/review/settings.ts";
 import * as locales from "../../src/i18n/locale.ts";
 import { catalogs, loadSource, messageErrors } from "./i18n.mjs";
 
@@ -46,7 +45,6 @@ export function loadProfileClient(dependencies = {}) {
   return loadComponent("../../src/components/profile/ProfileClient.tsx", {
     "next/navigation": { useRouter: () => ({ refresh() {} }) },
     "@/lib/review/model": reviewModel,
-    "@/lib/review/settings": reviewSettings,
     "./ProfileClient.module.css": { default: {} },
     ...dependencies,
   }).ProfileClient;

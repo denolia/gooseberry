@@ -16,12 +16,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EllipsisVertical, Plus, X } from "lucide-react";
 import styles from "./WordSetList.module.css";
 import { useLanguages } from "@/lib/languages/useLanguages";
 import { StudyPlant } from "@/components/review/StudyPlant";
 import { plantReadinessStage } from "@/lib/review/stats";
+import { fetchStudy, watchStudyDay } from "@/lib/review/timeZone";
 import { StudyScopeActions } from "./StudyScopeActions";
 
 interface WordSet {
@@ -59,16 +60,23 @@ export function WordSetList() {
     data: wordSets = [],
     isPending,
     error,
+    refetch,
   } = useQuery({
     queryKey: wordSetsQueryKey,
+    staleTime: 0,
     enabled: status === "authenticated" && Boolean(session?.user?.id),
     queryFn: async (): Promise<WordSet[]> => {
-      const response = await fetch("/api/word-sets");
+      const response = await fetchStudy("/api/word-sets");
       if (!response.ok) throw new MessageError("errors.failedToLoadWordSets");
       const data = await response.json();
       return data.wordSets;
     },
   });
+
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.id)
+      return watchStudyDay(() => void refetch());
+  }, [status, session?.user?.id, refetch]);
 
   const createMutation = useMutation({
     mutationFn: async () => {

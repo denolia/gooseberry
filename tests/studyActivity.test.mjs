@@ -268,45 +268,22 @@ test("zero-filled bounded calendars, partial days, lifetime leaves and streaks i
   );
 });
 
-test("time-zone changes wait for the old boundary and preserve past attribution", async () => {
+test("the device zone applies immediately, without moving earlier answers", async () => {
   const set = await makeSet();
   const at = new Date("2026-11-10T20:00:00Z");
   const input = await save(set, 0, at);
-  await profiles.updateUserPreferences({
+  const tokyo = await activity.getStudyActivity(userId, at, 2, "Asia/Tokyo");
+  assert.equal(tokyo.studyDay.startAt, "2026-11-10T17:00:00.000Z");
+  assert.equal(tokyo.studyDay.nextStartAt, "2026-11-11T17:00:00.000Z");
+  assert.equal(tokyo.today.date, "2026-11-11");
+  assert.equal(tokyo.today.completions, 0);
+  assert.equal(tokyo.days[0].completions, 1);
+  const credit = await activity.getStudyActivityCredit(
     userId,
-    studyTimeZone: "Asia/Tokyo",
-    now: at,
-  });
-  const before = await days.getStudyDay(
-    userId,
-    new Date("2026-11-11T01:59:59Z"),
+    input.reviewEventId,
   );
-  assert.equal(before.timeZone, "UTC");
-  assert.equal(before.creditedDate, "2026-11-10");
-  const after = await days.getStudyDay(
-    userId,
-    new Date("2026-11-11T02:00:00Z"),
-  );
-  assert.equal(after.timeZone, "Asia/Tokyo");
-  assert.equal(after.startAt.toISOString(), "2026-11-11T02:00:00.000Z");
-  assert.equal(after.nextStartAt.toISOString(), "2026-11-11T17:00:00.000Z");
-  assert.equal(after.creditedDate, "2026-11-11");
-  assert.equal(
-    (await activity.getStudyActivityCredit(userId, input.reviewEventId))
-      .timeZone,
-    "UTC",
-  );
-  // Saving unrelated settings or the same pending zone must not postpone it.
-  await profiles.updateUserPreferences({
-    userId,
-    studyTimeZone: "Asia/Tokyo",
-    newWordsPerDay: 5,
-    now: new Date("2026-11-11T01:00:00Z"),
-  });
-  assert.equal(
-    (await days.getStudyDay(userId, new Date("2026-11-11T02:00:00Z"))).timeZone,
-    "Asia/Tokyo",
-  );
+  assert.equal(credit.timeZone, "UTC");
+  assert.equal(credit.creditedDate, "2026-11-10");
 });
 
 test("travel west can repeat a credited date without splitting credit or inventing streak days", async () => {
@@ -319,7 +296,7 @@ test("travel west can repeat a credited date without splitting credit or inventi
   });
   const day = await days.getStudyDay(userId, new Date("2026-11-11T02:00:00Z"));
   assert.equal(day.creditedDate, "2026-11-10");
-  assert.equal(day.startAt.toISOString(), "2026-11-11T02:00:00.000Z");
+  assert.equal(day.startAt.toISOString(), "2026-11-10T10:00:00.000Z");
   assert.equal(day.nextStartAt.toISOString(), "2026-11-11T10:00:00.000Z");
   const set = await makeSet();
   await save(set, 0, new Date("2026-11-11T03:00:00Z"));
@@ -332,7 +309,7 @@ test("travel west can repeat a credited date without splitting credit or inventi
   assert.equal(result.currentStreak, 1);
 });
 
-test("spring gaps and later fall 2 am share the same credited date boundaries", async () => {
+test("answer dates change when the clock jumps past 2 am or first reaches 2 am", async () => {
   await client.query(
     "INSERT INTO user_preference (user_id,study_time_zone) VALUES ($1,'Europe/Berlin')",
     [userId],
@@ -340,7 +317,8 @@ test("spring gaps and later fall 2 am share the same credited date boundaries", 
   const cases = [
     ["2026-03-29T00:59:59Z", "2026-03-28"],
     ["2026-03-29T01:00:00Z", "2026-03-29"],
-    ["2026-10-25T00:59:59Z", "2026-10-24"],
+    ["2026-10-24T23:59:59Z", "2026-10-24"],
+    ["2026-10-25T00:00:00Z", "2026-10-25"],
     ["2026-10-25T01:00:00Z", "2026-10-25"],
   ];
   for (const [instant, date] of cases) {
@@ -423,24 +401,27 @@ test("activity API authenticates, bounds ranges, isolates users and returns priv
   assert(body.days.every((day) => day.completions === 0));
 });
 
-test("successive travel changes preserve the clipped active day until its next boundary", async () => {
+test("the saved zone is an immediate fallback only for missing or invalid device zones", async () => {
   await profiles.updateUserPreferences({
     userId,
     studyTimeZone: "Asia/Tokyo",
     now: new Date("2026-11-10T20:00:00Z"),
   });
   const instant = new Date("2026-11-11T03:00:00Z");
-  const before = await days.getStudyDay(userId, instant);
-  await profiles.updateUserPreferences({
-    userId,
-    studyTimeZone: "America/Los_Angeles",
-    now: instant,
-  });
-  const pending = await days.getStudyDay(userId, instant);
-  assert.deepEqual(pending, before);
-  const active = await days.getStudyDay(userId, before.nextStartAt);
-  assert.equal(active.timeZone, "America/Los_Angeles");
-  assert.equal(active.startAt.toISOString(), before.nextStartAt.toISOString());
+  const west = await days.getStudyDay(userId, instant, "America/Los_Angeles");
+  assert.equal(west.creditedDate, "2026-11-10");
+  assert.equal(west.nextStartAt.toISOString(), "2026-11-11T10:00:00.000Z");
+  const saved = await days.getStudyDay(userId, instant);
+  assert.equal(saved.timeZone, "Asia/Tokyo");
+  assert.equal(saved.startAt.toISOString(), "2026-11-10T17:00:00.000Z");
+  assert.deepEqual(
+    await days.getStudyDay(userId, instant, "Invalid/Zone"),
+    saved,
+  );
+  assert.equal(
+    (await days.getStudyDay(userId, instant, "UTC")).timeZone,
+    "UTC",
+  );
 });
 
 test("reusing a review UUID for a different grade or presentation never awards more activity", async () => {

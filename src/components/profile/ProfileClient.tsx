@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
 import { isUiLocale, type UiLocale } from "@/i18n/locale";
 import Link from "next/link";
 import { ReviewMode, type ReviewModeValue } from "@/lib/review/model";
-import { isStudyTimeZone } from "@/lib/review/settings";
 import styles from "./ProfileClient.module.css";
 
 type Profile = {
@@ -23,7 +22,6 @@ type Profile = {
     uiLocale: UiLocale | null;
     reviewMode: ReviewModeValue;
     newWordsPerDay: number;
-    studyTimeZone: string;
   };
   pendingRequest: {
     id: string;
@@ -45,9 +43,6 @@ export function ProfileClient({ initialProfile }: { initialProfile: Profile }) {
   const [newWordsPerDay, setNewWordsPerDay] = useState(
     String(initialProfile.preferences.newWordsPerDay),
   );
-  const [studyTimeZone, setStudyTimeZone] = useState(
-    initialProfile.preferences.studyTimeZone,
-  );
   const [saved, setSaved] = useState(false);
   const [preferenceError, setPreferenceError] = useState<UiMessage | null>(
     null,
@@ -63,12 +58,6 @@ export function ProfileClient({ initialProfile }: { initialProfile: Profile }) {
 
   async function savePreferences(event: React.FormEvent) {
     event.preventDefault();
-    if (!isStudyTimeZone(studyTimeZone)) {
-      setPreferenceError({
-        key: "errors.chooseAValidStudyTimeZoneSuchAsEuropeBerlin",
-      });
-      return;
-    }
     setSaving(true);
     setSaved(false);
     setPreferenceError(null);
@@ -79,7 +68,6 @@ export function ProfileClient({ initialProfile }: { initialProfile: Profile }) {
         body: JSON.stringify({
           reviewMode,
           newWordsPerDay: Number(newWordsPerDay),
-          studyTimeZone,
           uiLocale,
         }),
       });
@@ -299,31 +287,6 @@ export function ProfileClient({ initialProfile }: { initialProfile: Profile }) {
                 "profileClient.eachWordCountsOnceAcrossItsExercisesDueReviewsCome",
               )}
             </p>
-            <label htmlFor="study-time-zone">
-              {t("importDeck.studyTimeZone")}
-              <input
-                id="study-time-zone"
-                type="text"
-                required
-                value={studyTimeZone}
-                onChange={(event) => {
-                  setStudyTimeZone(event.target.value.trim());
-                  setSaved(false);
-                }}
-              />
-            </label>
-            <button
-              className={styles.timeZoneButton}
-              type="button"
-              onClick={() => {
-                setStudyTimeZone(
-                  Intl.DateTimeFormat().resolvedOptions().timeZone,
-                );
-                setSaved(false);
-              }}
-            >
-              {t("profileClient.useMyTimeZone")}
-            </button>
             <p className={styles.intro}>
               {t("profileClient.studyDaySettingsHelp")}
             </p>

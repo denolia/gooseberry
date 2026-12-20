@@ -170,6 +170,25 @@ test("failed saves roll back their own credit without erasing other pending revi
   assert.equal(state.read().today.completions, 20);
 });
 
+test("travel can move the study day back without an old response changing it again", (t) => {
+  const state = setup(t);
+  const previousDateCount = state.read().days.at(-2).completions;
+  state.tracker.addReview("before");
+  const west = {
+    timeZone: "America/Los_Angeles",
+    startAt: "2026-11-11T10:00:00Z",
+    nextStartAt: "2026-11-12T10:00:00Z",
+    creditedDate: "2026-11-11",
+    serverNow: "2026-11-12T03:00:00Z",
+  };
+  state.tracker.setDay(west);
+  state.tracker.setDay({ ...day, serverNow: "2026-11-12T02:59:59Z" });
+  state.tracker.addReview("after");
+  assert.equal(state.read().today.date, west.creditedDate);
+  assert.equal(state.read().today.completions, previousDateCount + 1);
+  assert.equal(state.read().today.progress, 1);
+});
+
 test("pending answers carry over, earn a leaf and roll back across study days", (t) => {
   const state = setup(t, baseline(6));
   state.tracker.addReview("old");

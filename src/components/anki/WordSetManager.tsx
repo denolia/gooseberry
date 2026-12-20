@@ -26,6 +26,7 @@ import {
 } from "@/lib/anki/enrichment";
 import type { FsrsCardStateValue } from "@/lib/review/model";
 import { REVIEW_STATE_MESSAGES } from "@/lib/review/stats";
+import { fetchStudy, watchStudyDay } from "@/lib/review/timeZone";
 import styles from "./WordSetManager.module.css";
 
 interface WordSet {
@@ -149,7 +150,7 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
 
   const loadItems = useCallback(async () => {
     try {
-      const response = await fetch(`/api/word-sets/${wordSetId}/items`);
+      const response = await fetchStudy(`/api/word-sets/${wordSetId}/items`);
       if (!response.ok) throw new MessageError("errors.failedToLoadItems");
       const data = await response.json();
       setItems(data.items);
@@ -176,6 +177,11 @@ export function WordSetManager({ wordSetId }: WordSetManagerProps) {
       active = false;
     };
   }, [session?.user?.id, status, loadWordSet, loadItems]);
+
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.id)
+      return watchStudyDay(() => void loadItems());
+  }, [session?.user?.id, status, loadItems]);
 
   useEffect(() => {
     if (!showDeckExportDialog) return;
