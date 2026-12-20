@@ -2,7 +2,10 @@
 
 Make one atomic commit per independent change with a concise message.
 
-When completing a task from `docs/todo.md`, move it to `docs/done.md`.
+When completing a task from `docs/todo.md`, commit the work first. Then
+move the task to `docs/done.md` in a follow-up commit. End each entry with
+the date and short hash of the commit that completed the task, formatted
+as (YYYY-MM-DD, `short-hash`).
 
 # Testing
 
