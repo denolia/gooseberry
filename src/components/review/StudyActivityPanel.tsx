@@ -175,7 +175,7 @@ function StudyActivityCalendar({ days }: { days: StudyActivity["days"] }) {
     >
       <div className={styles.calendar} aria-hidden="true">
         <div className={styles.weekdays}>
-          {[0, 2, 4].map((day) => {
+          {[0, 2, 4, 6].map((day) => {
             const date = new Date(days[0].date);
             date.setUTCDate(date.getUTCDate() - offset + day);
             return (

@@ -67,7 +67,7 @@ test("the activity calendar starts each column on Monday across month and year b
     leaves: 0,
   }));
   const html = render({ data: { ...base, days } });
-  assert.match(html, />Mon<.*>Wed<.*>Fri</);
+  assert.match(html, />Mon<.*>Wed<.*>Fri<.*>Sun</);
   assert.match(html, />Jan<.*>Feb</);
   assert.equal(html.match(/data-level=/g).length, days.length);
   // The first row and column hold labels.
