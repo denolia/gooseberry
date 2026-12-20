@@ -27,6 +27,7 @@ function loadComponent(path, dependencies) {
   const shared = {
     react: React,
     "react/jsx-runtime": jsxRuntime,
+    "next/image": { default: "img" },
     "next/link": { default: "a" },
     "@/i18n/client": i18n,
     "@/i18n/errors": messageErrors,

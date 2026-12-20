@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { isUiLocale, type UiLocale } from "@/i18n/locale";
+import Image from "next/image";
 import Link from "next/link";
 import { ReviewMode, type ReviewModeValue } from "@/lib/review/model";
 import styles from "./ProfileClient.module.css";
@@ -123,10 +124,13 @@ export function ProfileClient({ initialProfile }: { initialProfile: Profile }) {
         <p className={styles.eyebrow}>{t("profileClient.account")}</p>
         <div className={styles.identity}>
           {initialProfile.imageUrl ? (
-            <img
+            <Image
               src={initialProfile.imageUrl}
               alt=""
+              width={56}
+              height={56}
               referrerPolicy="no-referrer"
+              unoptimized
             />
           ) : (
             <span className={styles.avatarFallback} aria-hidden="true">

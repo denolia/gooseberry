@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n/client";
 
 import styles from "./Header.module.css";
 import { signIn, signOut, useSession } from "next-auth/react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightLeft } from "lucide-react";
 
@@ -179,6 +180,23 @@ export function Header() {
     };
   }, [showAccountMenu, showMobileMenu]);
 
+  const avatar =
+    session &&
+    (session.user.image ? (
+      <Image
+        src={session.user.image}
+        alt=""
+        width={32}
+        height={32}
+        referrerPolicy="no-referrer"
+        unoptimized
+      />
+    ) : (
+      <span aria-hidden="true">
+        {(session.user.name || session.user.email || "U")[0].toUpperCase()}
+      </span>
+    ));
+
   return (
     <header className={styles.container}>
       <Link href="/" className={styles.logo}>
@@ -197,19 +215,7 @@ export function Header() {
                 aria-expanded={showAccountMenu}
                 aria-controls="header-account-menu"
               >
-                {session.user.image ? (
-                  <img
-                    src={session.user.image}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <span aria-hidden="true">
-                    {(session.user.name ||
-                      session.user.email ||
-                      "U")[0].toUpperCase()}
-                  </span>
-                )}
+                {avatar}
                 <span className={styles.accountName}>
                   {session.user.name?.split(" ")[0] ||
                     t("profileClient.account")}
@@ -265,19 +271,7 @@ export function Header() {
             {session && (
               <>
                 <div className={styles.mobileIdentity}>
-                  {session.user.image ? (
-                    <img
-                      src={session.user.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <span aria-hidden="true">
-                      {(session.user.name ||
-                        session.user.email ||
-                        "U")[0].toUpperCase()}
-                    </span>
-                  )}
+                  {avatar}
                   <strong className={styles.mobileIdentityName}>
                     {session.user.name ||
                       session.user.email ||

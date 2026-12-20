@@ -38,22 +38,22 @@ export function TranslationSelector({
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
-    loadTranslations();
-  }, []);
-
-  const loadTranslations = async () => {
-    try {
-      const response = await fetch("/api/history/list");
-      if (!response.ok)
-        throw new MessageError("errors.failedToLoadTranslations");
-      const data = await response.json();
-      setTranslations(data.history);
-    } catch (err) {
-      console.error("Failed to load translations:", err);
-    } finally {
-      setLoading(false);
+    async function loadTranslations() {
+      try {
+        const response = await fetch("/api/history/list");
+        if (!response.ok)
+          throw new MessageError("errors.failedToLoadTranslations");
+        const data = await response.json();
+        setTranslations(data.history);
+      } catch (err) {
+        console.error("Failed to load translations:", err);
+      } finally {
+        setLoading(false);
+      }
     }
-  };
+
+    void loadTranslations();
+  }, []);
 
   const toggleSelection = (id: string) => {
     const newSelected = new Set(selectedIds);

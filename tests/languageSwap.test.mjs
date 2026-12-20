@@ -177,6 +177,7 @@ test("desktop and mobile put a keyboard-accessible swap button between their lan
     "next-auth/react": {
       useSession: () => ({ data: { user: { name: "Test" } } }),
     },
+    "next/image": { default: "img" },
     "next/link": { default: "a" },
     "lucide-react": { ArrowRightLeft: "swap-icon" },
     "@/components/ui/Languages": languages,

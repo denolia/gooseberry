@@ -119,6 +119,8 @@ function HistoryList({
   onRetry: () => Promise<unknown>;
   onSelect: (entry: TranslationEntry) => void;
 }) {
+  "use no memo";
+
   const { t } = useI18n();
   const listRef = useRef<HTMLUListElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -142,6 +144,7 @@ function HistoryList({
     return () => window.removeEventListener("resize", updateScrollMargin);
   }, [updateScrollMargin]);
 
+  // oxlint-disable-next-line react/incompatible-library -- "use no memo" keeps rows and height current as TanStack reuses the same virtualizer.
   const rowVirtualizer = useWindowVirtualizer<HTMLLIElement>({
     count: entries.length,
     estimateSize: () => 38,
@@ -290,12 +293,48 @@ const SPECIAL_CHARACTERS_BY_LANGUAGE: Partial<
   [SourceLanguages.Turkish]: ["ç", "ğ", "ı", "İ", "ö", "ş", "ü"],
 } as const;
 
+function SpecialCharacters({
+  characters,
+  onInsert,
+}: {
+  characters: readonly string[];
+  onInsert: (character: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={styles.specialCharsContainer}>
+      <button
+        type="button"
+        className={styles.specialCharToggle}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {characters[0]}
+      </button>
+      <div
+        className={`${styles.specialCharsWrapper} ${open ? styles.visible : ""}`}
+      >
+        {characters.map((char) => (
+          <button
+            type="button"
+            key={char}
+            className={styles.specialCharButton}
+            onClick={() => onInsert(char)}
+          >
+            {char}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function WordInput() {
   const { t } = useI18n();
   const { currentSourceLanguage, currentTargetLanguage } = useLanguages();
   const specialCharacters =
-    SPECIAL_CHARACTERS_BY_LANGUAGE[currentSourceLanguage] ?? [];
-  const showSpecialCharacterControls = specialCharacters.length > 0;
+    SPECIAL_CHARACTERS_BY_LANGUAGE[currentSourceLanguage];
 
   const queryClient = useQueryClient();
   const [word, setWord] = useState("");
@@ -305,7 +344,10 @@ export function WordInput() {
     original: string;
     translation: string;
   }>();
+  const [error, setError] = useState<UiMessage | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
+
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     const loadDraft = (event?: Event) => {
@@ -334,10 +376,6 @@ export function WordInput() {
     return () =>
       window.removeEventListener("gooseberry:translation-draft", loadDraft);
   }, []);
-  const [error, setError] = useState<UiMessage | null>(null);
-  const [showSpecialChars, setShowSpecialChars] = useState(false);
-
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const historyQuery = useInfiniteQuery({
     queryKey: HISTORY_QUERY_KEY,
@@ -350,10 +388,6 @@ export function WordInput() {
     () => historyQuery.data?.pages.flatMap((page) => page.history) ?? [],
     [historyQuery.data],
   );
-
-  useEffect(() => {
-    setShowSpecialChars(false);
-  }, [currentSourceLanguage]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setWord(e.target.value);
@@ -474,28 +508,12 @@ export function WordInput() {
 
   return (
     <div className={styles.container}>
-      {showSpecialCharacterControls && (
-        <div className={styles.specialCharsContainer}>
-          <div
-            className={styles.specialCharToggle}
-            onClick={() => setShowSpecialChars(!showSpecialChars)}
-          >
-            {specialCharacters[0]}
-          </div>
-          <div
-            className={`${styles.specialCharsWrapper} ${showSpecialChars ? styles.visible : ""}`}
-          >
-            {specialCharacters.map((char) => (
-              <button
-                key={char}
-                className={styles.specialCharButton}
-                onClick={() => insertSpecialChar(char)}
-              >
-                {char}
-              </button>
-            ))}
-          </div>
-        </div>
+      {specialCharacters && (
+        <SpecialCharacters
+          key={currentSourceLanguage}
+          characters={specialCharacters}
+          onInsert={insertSpecialChar}
+        />
       )}
       <div className={styles.searchBar}>
         <div className={styles.inputWrapper}>
