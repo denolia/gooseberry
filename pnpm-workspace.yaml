@@ -5,3 +5,6 @@ allowBuilds:
   '@swc/core': false
   esbuild: true
   sharp: true
+overrides:
+  # Use Drizzle Kit's patched esbuild until it drops the legacy loader (GHSA-67mh-4wv8-2f99).
+  '@esbuild-kit/core-utils@3.3.2>esbuild': 0.25.12
