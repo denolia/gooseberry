@@ -7,6 +7,7 @@ Give a short report grouped by **Urgent**, **Medium**, **Low** and **Blocked**.
 For each update, show current → recommended version, the risk of waiting
 and the risk of upgrading. Keep blocked items in the report only.
 
-Under `## Dependency updates`, keep one checkbox per actionable update or
-related batch, ordered by priority.
-Include the priority, target version and what to verify after upgrading.
+In `docs/todo.md`, put `### Dependency updates` under each applicable
+priority heading (`## Urgent`, `## Medium` or `## Low`). Keep one checkbox
+per actionable update or related batch. Include the target version and
+what to verify after upgrading.
