@@ -114,4 +114,8 @@ The runner prepends `harness/maintenance.md` to each Markdown file directly
 under `harness/maintenance/`. Checks run in filename order, each in a fresh
 Codex session with live search and automatic approval review.
 Review the prompts before running them, since they can edit the checkout.
-Reports print to the terminal. The runner stops if a check exits unsuccessfully.
+The terminal shows progress. Each run replaces `harness/reports/latest.md`
+with a local summary of findings and recommended actions. If a check fails,
+the runner stops and the report identifies any checks it skipped. Use
+`pnpm maintenance --verbose` for full Codex output. A dry run leaves the
+report unchanged.

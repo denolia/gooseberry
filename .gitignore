@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# Local maintenance reports
+/harness/reports/
+
 # next.js
 /.next/
 /out/
