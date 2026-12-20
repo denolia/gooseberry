@@ -194,12 +194,14 @@
   font-size: 0.875rem;
 }
 
-.undoButton:hover:enabled {
+.undoButton:hover:enabled,
+.menuItems button:hover:enabled {
   background: var(--button-secondary-hover);
   color: var(--foreground);
 }
 
 .undoButton:disabled,
+.menuItems button:disabled,
 .panelAction:disabled {
   opacity: 0.55;
   cursor: default;
@@ -237,20 +239,27 @@
   position: absolute;
   z-index: 3;
   inset-inline-end: 0;
-  top: 100%;
+  top: calc(100% + 0.5rem);
+  width: max-content;
   min-width: 10rem;
-  padding: 0.25rem;
+  max-width: 13rem;
+  padding: 0.35rem;
   background: var(--surface-raised);
   border: 1px solid var(--border-color);
 }
 .menuItems button {
   width: 100%;
-  padding: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
   text-align: start;
+  cursor: pointer;
 }
 .menuItems small {
   display: block;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
 }
 .editDialog {
   width: min(40rem, calc(100% - 2rem));
