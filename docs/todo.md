@@ -1,11 +1,5 @@
 # To-do
 
-## Dependency updates
-
-- [ ] **Security** — Update Next.js, React, React DOM and Zod, then refresh `pnpm-lock.yaml`.
-- [ ] **Application libraries** — Group medium-priority updates by feature and apply one group at a time.
-- [ ] **Maintenance** — Update formatting and linting tools, type definitions and remaining patch versions.
-
 ## Separate project
 
 - [ ] Migrate to FSRS v6.
