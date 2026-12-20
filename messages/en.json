@@ -445,7 +445,7 @@
     "notScheduled": "Not scheduled",
     "readyOfTotal": "{ready} of {total} exercises ready",
     "nextReview": "Next {date}",
-    "reviewCount": "{count, plural, =0 {Fresh} one {# review} other {# reviews}}",
+    "reviewCount": "{count, plural, =0 {Fresh} other {# completed}}",
     "removeConfirmation": "Remove this item from the set?",
     "contentSaved": "Saved the reviewed content. Newly available exercises are ready to study.",
     "movedWord": "Moved “{word}” to “{set}”.",

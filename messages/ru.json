@@ -445,7 +445,7 @@
     "notScheduled": "Не запланировано",
     "readyOfTotal": "Доступно упражнений: {ready} из {total}",
     "nextReview": "Далее: {date}",
-    "reviewCount": "{count, plural, =0 {Ещё не повторялось} one {# повторение} few {# повторения} many {# повторений} other {# повторения}}",
+    "reviewCount": "{count, plural, =0 {Ещё не повторялось} other {Выполнено: #}}",
     "removeConfirmation": "Удалить этот элемент из набора?",
     "contentSaved": "Проверенное содержимое сохранено. Новые упражнения готовы к изучению.",
     "movedWord": "Слово «{word}» перемещено в набор «{set}».",

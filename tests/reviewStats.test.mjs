@@ -58,8 +58,8 @@ test("a set is ripe when all of its words are ready", () => {
   assert.equal(stats.plantReadinessStage(8, 8), "ripe");
 });
 
-test("review counts call untouched cards fresh", () => {
+test("review counts show completed attempts and call untouched cards fresh", () => {
   assert.equal(stats.reviewCountLabel(0), "Fresh");
-  assert.equal(stats.reviewCountLabel(1), "1 review");
-  assert.equal(stats.reviewCountLabel(4), "4 reviews");
+  assert.equal(stats.reviewCountLabel(1), "1 completed");
+  assert.equal(stats.reviewCountLabel(10), "10 completed");
 });

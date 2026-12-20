@@ -12,7 +12,7 @@ export const REVIEW_STATE_MESSAGES: Record<FsrsCardStateValue, MessageKey> = {
 
 export function reviewCountLabel(reps: number): string {
   if (reps <= 0) return "Fresh";
-  return `${reps} ${reps === 1 ? "review" : "reviews"}`;
+  return `${reps} completed`;
 }
 
 export function isReadyForReview(
