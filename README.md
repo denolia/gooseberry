@@ -48,9 +48,10 @@ and limits](docs/vocabulary/anki-import.md).
 
 ## Development
 
-Use Node 26.3.0 (see `.nvmrc`) and pnpm 11.6.0 (pinned in `package.json`).
+Use Node 26.15.1 (see `.nvmrc`) and pnpm 11.29.1 (pinned in `package.json`).
+The `engines.node` setting keeps Vercel on Node 26.x.
 `pnpm-lock.yaml` is the dependency lockfile.
-Vercel's install and build commands explicitly use pnpm 11.6.0 in `vercel.json`
+Vercel's install and build commands explicitly use pnpm 11.29.1 in `vercel.json`
 to avoid its legacy package-manager auto-detection. Update those commands together
 with `packageManager` when changing pnpm versions.
 
