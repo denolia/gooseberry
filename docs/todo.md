@@ -16,6 +16,11 @@
 
 - [ ] Let users spend 3 leaves to make up for one skipped study day and restore their streak.
 
+### Ask AI about a word
+
+- [ ] Add a button that starts an AI chat about the current word so users don’t have to retype it.
+- [ ] Let users ask AI about the current word’s etymology. Consider using structured output for the answer.
+
 ## Low
 
 ### Dependency updates
