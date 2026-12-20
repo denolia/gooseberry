@@ -1,5 +1,9 @@
 # To-do
 
+## Repository review
+
+- [ ] Analyze the 16 findings in the local report `harness/reports/wtf_log.md` from 2026-12-20. Prioritize fixes by risk of data loss, impact on users and likelihood. Briefly explain the recommended order.
+
 ## Dependency updates
 
 - [ ] **Low — pnpm 11.29.1 → 12.30.1.** Update `packageManager`, both Vercel commands and the README together; review any lockfile changes and preserve build approvals and the Drizzle/esbuild override. Verify a clean frozen install on Node 26.15.1, SQL.js WASM preparation, tests, typecheck, lint, build and a cold Vercel preview using pnpm 12.30.1.
