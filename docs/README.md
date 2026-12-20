@@ -35,6 +35,7 @@ The [archive](#archive) preserves older plans and designs.
 - [Database migrations, verification and rollback](maintenance/migrations.md)
 - [Interface language and translation catalogs](maintenance/localization.md)
 - [Manual feature checks](maintenance/manual-checks.md)
+- [React Compiler adoption and performance check](maintenance/react-compiler.md) (proposed)
 
 ## Archive
 
