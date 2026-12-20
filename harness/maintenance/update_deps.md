@@ -3,7 +3,7 @@
 Run a quick maintenance review from the repository root. Identify worthwhile
 updates, add actionable tasks to `docs/todo.md`, and return a short Markdown
 report. The only file you may change is `docs/todo.md`. Do not install or
-upgrade anything, regenerate the lockfile, run migrations, deploy, or commit.
+upgrade anything, regenerate the lockfile, run migrations or deploy.
 
 ## Check the current state
 
@@ -56,7 +56,8 @@ work first. Refresh an existing open task in place if its target or priority
 changed. Preserve user notes, unrelated edits and completed items. Only add
 work beyond a completed task when the current repo shows a new need. Keep
 blocked findings in the report only. Leave the file unchanged if there is
-nothing new to add or revise. Verify the diff before finishing.
+nothing new to add or revise. Verify the diff and commit only this check's
+checklist edits as one atomic commit following `AGENTS.md`.
 
 ## Return the report
 
@@ -69,5 +70,5 @@ high) and the main thing to verify or unblock.
 
 Link primary sources for security or support deadlines. Finish with any
 incomplete checks and the number of tasks added or revised in `docs/todo.md`.
-Report a failed write explicitly. Keep the report brief and skip packages
-that are already current.
+Include the commit hash if the checklist changed. Report a failed write or
+commit explicitly. Keep the report brief and skip packages already current.
