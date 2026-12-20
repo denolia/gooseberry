@@ -1,3 +1,4 @@
+import { getApplicableStudyCardTemplateKeys } from "@/lib/review/templates";
 import { studyContent, type StudyContent } from "@/lib/vocabulary/studyFields";
 import type { VocabularyNote } from "@/lib/vocabulary/note";
 import { MessageError } from "@/i18n/errors";
@@ -538,6 +539,7 @@ export async function undoReview(input: UndoReviewInput) {
       input.wordSetId,
       input.studyCardId,
       input.now,
+      { includeIneligible: true },
     );
     if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
     const [exposure] = await db
@@ -555,6 +557,9 @@ export async function undoReview(input: UndoReviewInput) {
       card,
       exposure,
       resumable:
+        getApplicableStudyCardTemplateKeys(card, row.contentKind).some(
+          (key) => key === card.templateKey,
+        ) &&
         !!exposure &&
         !exposure.reviewEventId &&
         !row.isSuspended &&
@@ -579,6 +584,7 @@ export async function undoReview(input: UndoReviewInput) {
       input.wordSetId,
       input.studyCardId,
       input.now,
+      { includeIneligible: true },
     );
     if (!row) throw new ReviewCardNotFoundError("errors.reviewCardNotFound");
     if (row.isSuspended || (row.buriedUntil && row.buriedUntil > input.now))
@@ -601,10 +607,15 @@ export async function undoReview(input: UndoReviewInput) {
       throw new ReviewWriteConflictError("errors.couldNotUndoChangedReview");
     }
     if (!target) {
+      const card = toDueReviewCard(row);
       const permission = await getStudyExposure(input.userId, input.exposureId);
       if (
         !permission &&
-        (!row.allowanceAllowed || toDueReviewCard(row).state.dueAt > input.now)
+        (!row.allowanceAllowed ||
+          card.state.dueAt > input.now ||
+          !getApplicableStudyCardTemplateKeys(card, row.contentKind).some(
+            (key) => key === row.templateKey,
+          ))
       )
         throw new ReviewWriteConflictError("errors.couldNotUndoChangedReview");
     }
@@ -962,6 +973,7 @@ async function getOwnedReviewCard(
   wordSetId: string,
   studyCardId: string,
   now?: Date,
+  { includeIneligible = false } = {},
 ): Promise<ReviewCardRow | null> {
   const [row] = await baseCardQuery(userId, { allowanceNow: now, wordSetId })
     .where(
@@ -969,7 +981,7 @@ async function getOwnedReviewCard(
         eq(wordSet.userId, userId),
         eq(wordSet.id, wordSetId),
         eq(studyCard.id, studyCardId),
-        eligibleStudyCardCondition(),
+        includeIneligible ? undefined : eligibleStudyCardCondition(),
       ),
     )
     .limit(1);

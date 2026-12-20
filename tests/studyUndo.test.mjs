@@ -131,6 +131,22 @@ test("undo restores New state, removes credit, and survives projection loss and 
   assert.equal((await snapshot()).today.completions, 0);
 });
 
+test("Undo after editing reverses the grade and skips a disabled exercise", async () => {
+  const set = await makeSet();
+  const input = submission(set, "word_forms");
+  await repo.recordReview(input);
+  await client.query(
+    `UPDATE word_set_item SET original = 'Edited', word_details = '{"forms":[]}' WHERE id=$1`,
+    [set.itemId],
+  );
+  const restored = await undo(input);
+  assert.equal(restored.resumable, false);
+  assert.equal(restored.card.original, "Edited");
+  assert.equal(restored.card.state.reps, 0);
+  assert.equal((await snapshot()).today.completions, 0);
+  assert.equal((await undo(input)).resumable, false);
+});
+
 test("correction uses a fresh presentation; the old UUID and presentation cannot recreate the answer", async () => {
   const set = await makeSet();
   const input = submission(set);

@@ -4,11 +4,11 @@
 >
 > This rollout log mixes completed work and proposals. See [study cards](../../study/cards.md) and [current migration instructions](../../maintenance/migrations.md) before deploying.
 
-**Last updated 17 December 2026 · Step 5 complete · Release checks in progress**
+**Last updated 20 December 2026 · Step 6 in progress · Release checks in progress**
 
 ## Resume here
 
-**Next task** — Apply [migration 0019](#recover-joined-examples-after-0018) to recover the examples found in the production preview. The next feature task is [6.1](#6-editing-during-study).
+**Next task** — Apply [migration 0019](#recover-joined-examples-after-0018) to recover the examples found in the production preview. Step 6 is in progress.
 
 **Blockers** — Verify publishing access before changing the live database. The read-only preview and a rehearsal on temporary copies succeeded. A restorable backup and production verification remain open.
 
@@ -19,7 +19,7 @@
 | [3. Storage and exercises](#3-storage-and-exercises) | Done | 1–2 | Saves, imports, queues and counts enforce the same rules. |
 | [4. Capture and editing](#4-capture-and-editing) | Done | 3 | Translate, Reader and the library save the same content. |
 | [5. Study display](#5-study-display) | Done | 3 | Each exercise shows the right content and details. |
-| [6. Editing during study](#6-editing-during-study) | Planned | 4–5 | Edits take effect immediately without losing progress or Undo. |
+| [6. Editing during study](#6-editing-during-study) | In progress | 4–5 | Edits take effect immediately without losing progress or Undo. |
 | [7. Anki export](#7-anki-export) | Planned | 3 | Both formats respect the selection and exercise rules. |
 | [8. Release checks](#8-release-checks) | In progress | 1–5 for this release | Checks pass and the migration and rollback have been rehearsed. |
 | [9. Live rollout](#9-live-rollout) | Planned | 8 | Data and study behavior are verified after the switch. |
@@ -115,7 +115,7 @@ The apply step locks the candidate notes and updates their examples, selection, 
 
 ### 6. Editing during study
 
-- [ ] **6.1** Add **⋮ → Edit card** and **Undo last answer**. Keep End session separate, the Undo shortcut, completion-screen Undo and failed-undo retry. On Edit, fetch one owned note with its revision and open the shared editor in a dialog. Opening it before reveal lets the learner see the answer.
+- [ ] **6.1** Add **⋮ → Edit card**. Keep **Undo last answer** in the bottom panel. Keep End session separate, the Undo shortcut, completion-screen Undo and failed-undo retry. On Edit, fetch one owned note with its revision and open the shared editor in a dialog. Opening it before reveal lets the learner see the answer.
 - [ ] **6.2** Pause study shortcuts while the menu or dialog is open. Preserve text undo, restore focus and localize controls and labels in [English](../../../messages/en.json) and [Russian](../../../messages/ru.json). Cancel returns to the same prompt, typed draft and reveal state.
 - [ ] **6.3** On save, replace content for the visible and buffered exercises by note ID. A normal [queue merge](../../../src/lib/review/queue.ts) keeps stale copies. Ignore stale refills, refresh readiness and refill under the same scope and filter. Keep presentation ID, typed input, reveal state, pending grades and Undo history. Reset [cached audio](../../../src/components/ui/SourceAudioButton.tsx) if the headword changes.
 - [ ] **6.4** Let pending grades for this note settle before disabling an exercise. Drop unavailable exercises and advance without grading if the current one disappears. Undo reverses a grade only. Preserve ownership and conflict checks and return `resumable: false` if the exercise is no longer available. Never restore old note text.
@@ -221,6 +221,7 @@ Add the newest entry first. Link to a commit or test report when useful. Keep pr
 
 | Date | Step | Result and decisions | Verification or remaining work |
 | --- | --- | --- | --- |
+| 2026-12-20 | 6.4 | Undo can reverse a grade after an edit disables that exercise. Its response uses the edited note and skips resuming the disabled exercise. | Covered by the repository Undo test. |
 | 2026-12-17 | 2.4 follow-up | Added migration 0019 for examples that 0018 retained as a single joined pair. | Read-only production preview found 205 repairable cards, 545 pairs and zero skipped candidates. All eight focused migration tests passed, including review preservation and repeat application. Production apply is pending. |
 | 2026-12-16 | 2.3 and release checks | Deferred the three column drops to preserve the original wording during rollout. Excluded those fields from application reads. | The preview found no invalid rows. The runner took about five seconds on temporary Neon copies and preserved the original columns and exercises. Rolled back the rehearsal. All 641 tests passed in three batches. Production build, type checking, translations and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. |
 | 2026-12-14 | 5.4 | Long text wraps below the audio control. Checked short and long words, phrases and sentences in an isolated Chrome preview with simulated review responses at mobile and desktop widths in both themes. Confirmed one Finnish translation, details reset and fixed controls. | All 641 tests passed in three batches. One Reader audio timer assertion failed in the first full run and passed alone and in its batch. Type checking, 1,090 messages and focused lint passed. Repository lint still reports three existing errors in TranslationSelector.tsx and WordInput.tsx. Live checks remain in step 8. |
