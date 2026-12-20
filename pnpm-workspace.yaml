@@ -5,5 +5,3 @@ allowBuilds:
   '@swc/core': false
   esbuild: true
   sharp: true
-minimumReleaseAgeExclude:
-  - openai@7.25.0
