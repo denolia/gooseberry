@@ -2,6 +2,9 @@
 
 Make one atomic commit per independent change with a concise message.
 
+In `docs/todo.md`, group tasks by priority (`## Urgent`, `## Medium`,
+`## Low`, in that order), then by topic (`###`) within each priority.
+
 When completing a task from `docs/todo.md`, commit the work first. Then
 move the task to `docs/done.md` in a follow-up commit. End each entry with
 the date and short hash of the commit that completed the task, formatted
