@@ -98,7 +98,7 @@ rule. JSX variable tracking is built in; the old React Compiler `config` and
 
 TypeScript 7 runs `pnpm typecheck` and the Next.js build's type checks through
 `experimental.useTypeScriptCli`. Test helpers explicitly import
-`@typescript/typescript6` for its `transpileModule` API, which TypeScript 7.0 does
+`@typescript/typescript6` for its `transpileModule` API, which TypeScript 7.1 does
 not provide. The two packages expose separate `tsc` and `tsc6` commands. Keep the
 compatibility package until those helpers no longer need the TypeScript 6 API.
 Node types follow the Node 26 runtime, and NextAuth stays on the v5 beta release

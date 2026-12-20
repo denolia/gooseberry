@@ -31,7 +31,7 @@
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.17.4",
     "openai": "^7.79.0",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -41,15 +41,15 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@types/node": "^26.6.3",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.16.1",
     "@typescript/typescript6": "^6.0.2",
-    "baseline-browser-mapping": "^2.11.26",
-    "dotenv": "^18.0.4",
+    "baseline-browser-mapping": "^2.11.45",
+    "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
-    "oxlint": "^1.86.0",
-    "typescript": "~7.0.2"
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2"
   }
 }
