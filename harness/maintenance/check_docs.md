@@ -8,5 +8,5 @@ Group findings by **Update** for stale instructions or inaccurate descriptions,
 is unclear. Cite the document section and the implementation evidence for
 each finding. Age alone is no reason to archive a page.
 
-Edit only `docs/todo.md`. Under `## Documentation`, add or refresh one checkbox
-per confirmed update or archive recommendation. Keep **Verify** in the report only.
+Under `## Documentation`, keep one checkbox per confirmed update or archive
+recommendation. Keep **Verify** in the report only.

@@ -1,37 +1,17 @@
-# Loop engineering
+# Development
 
-Keep repeatable maintenance checks in `harness/maintenance/`. Each Markdown
-file is a standalone prompt. Specify what to inspect, what may change, how to
-verify the result and what to report. Use a numeric filename prefix when
-order matters.
+Make one atomic commit per independent change with a concise message.
 
-Run `pnpm maintenance --dry-run` to preview the queue. When asked to run the
-checks, use `pnpm maintenance`. It runs each prompt in a fresh Codex session
-in filename order against the same checkout. The runner stops if Codex exits
-with a nonzero status. Never invoke the runner from inside a check.
-
-Use `docs/todo.md` to carry findings between runs. Check open tasks and
-`docs/done.md` before adding work. Refresh matching tasks in place and
-preserve unrelated edits. Report blockers with the condition for retrying.
-Leave implementation for a separate task. When that work is verified, move
-its completed checklist entry to `docs/done.md`.
-
-# Atomic commits
-
-Always commit completed changes after verifying them, unless the user
-explicitly asks otherwise. Make one atomic commit per independent change
-with a descriptive message. Review the diff and stage only your own changes.
-Keep unrelated work and existing staged edits out of the commit.
-
-For maintenance checks, commit each check's own checklist edits before the
-next check starts. Skip empty commits. If you cannot isolate your changes
-or the commit fails, report what remains uncommitted. Push only when asked.
+When completing a task from `docs/todo.md`, move it to `docs/done.md`.
 
 # Testing
 
-Keep tests focused on the core behavior being added or changed. Skip tests for
-configuration and routine service wiring. For UI translations, add only the
-minimum coverage needed to verify that localization works.
+Keep tests focused on core behavior. Skip configuration and routine
+service wiring. Keep UI translation coverage minimal.
+
+# Maintenance
+
+Run recurring repository checks with `pnpm maintenance`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

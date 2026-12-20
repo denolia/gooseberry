@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 const { values } = parseArgs({ options: { "dry-run": { type: "boolean" } } });
 const root = join(import.meta.dirname, "..");
 const directory = "harness/maintenance";
+const shared = readPrompt("harness/maintenance.md");
 const prompts = readdirSync(join(root, directory), { withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
   .map((entry) => entry.name)
@@ -21,13 +22,7 @@ for (const name of prompts) {
   console.log(`\n## ${file}`);
   if (values["dry-run"]) continue;
 
-  const prompt = readFileSync(join(root, file), "utf8");
-  if (!prompt.trim()) {
-    console.error(`Empty maintenance prompt in ${file}.`);
-    process.exitCode = 1;
-    break;
-  }
-
+  const prompt = `${shared}\n\n${readPrompt(file)}\n`;
   const result = spawnSync(
     "codex",
     ["--search", "exec", "--approve-for-me", "--ephemeral", "-"],
@@ -42,4 +37,10 @@ for (const name of prompts) {
     process.exitCode = result.status ?? 1;
     break;
   }
+}
+
+function readPrompt(file) {
+  const text = readFileSync(join(root, file), "utf8").trimEnd();
+  if (!text) throw new Error(`Empty maintenance prompt in ${file}.`);
+  return text;
 }
