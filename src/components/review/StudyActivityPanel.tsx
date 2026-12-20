@@ -19,20 +19,12 @@ export function StudyActivitySummary({
 }) {
   const { t } = useI18n();
   const counterRef = useRef<HTMLSpanElement>(null);
-  const date = activity?.today.date;
   const leaves = activity?.totalLeaves;
-  const previous = useRef({ date, leaves });
+  const previous = useRef(leaves);
   useEffect(() => {
     const last = previous.current;
-    previous.current = { date, leaves };
-    if (
-      !date ||
-      date !== last.date ||
-      leaves === undefined ||
-      last.leaves === undefined ||
-      leaves <= last.leaves
-    )
-      return;
+    previous.current = leaves;
+    if (leaves === undefined || last === undefined || leaves <= last) return;
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -47,7 +39,7 @@ export function StudyActivitySummary({
       { duration: reducedMotion ? 240 : 480, easing: "ease-out" },
     );
     return () => animation?.cancel();
-  }, [date, leaves]);
+  }, [leaves]);
   const leafLabel = activity
     ? t("studyActivity.totalLeaves", { count: activity.totalLeaves })
     : t("studyActivity.loading");
@@ -55,10 +47,6 @@ export function StudyActivitySummary({
     ? t("studyActivity.streak", { count: activity.currentStreak })
     : t("studyActivity.loading");
   const progress = activity?.today.progress ?? 0;
-  // Remount only the fill on a new leaf/day, avoiding a backwards drain.
-  const progressCycle = activity
-    ? `${date}:${activity.today.leaves}`
-    : "loading";
   return (
     <section
       className={`${styles.summary} ${showProgress ? "" : styles.countersOnly}`}
@@ -88,7 +76,7 @@ export function StudyActivitySummary({
             }
           >
             <span
-              key={progressCycle}
+              key={leaves}
               className={styles.progressFill}
               style={{
                 transform: `scaleX(${progress / COMPLETIONS_PER_LEAF})`,

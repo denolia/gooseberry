@@ -14,6 +14,12 @@ const day = {
   nextStartAt: "2026-11-13T02:00:00Z",
   timeZone: "UTC",
 };
+const nextDay = {
+  ...day,
+  creditedDate: "2026-11-13",
+  startAt: day.nextStartAt,
+  nextStartAt: "2026-11-14T02:00:00Z",
+};
 function baseline(completions = 19) {
   const leaves = Math.floor(completions / 20);
   return {
@@ -164,15 +170,28 @@ test("failed saves roll back their own credit without erasing other pending revi
   assert.equal(state.read().today.completions, 20);
 });
 
+test("pending answers carry over, earn a leaf and roll back across study days", (t) => {
+  const state = setup(t, baseline(6));
+  state.tracker.addReview("old");
+  state.tracker.setDay(nextDay);
+  assert.equal(state.read().today.completions, 0);
+  assert.equal(state.read().today.progress, 7);
+  for (let i = 0; i < 13; i++) state.tracker.addReview(String(i));
+  assert.equal(state.read().today.completions, 13);
+  assert.equal(state.read().today.leaves, 1);
+  assert.equal(state.read().today.progress, 0);
+  assert.equal(state.read().totalLeaves, 3);
+
+  state.tracker.failSave("old");
+  assert.equal(state.read().today.completions, 13);
+  assert.equal(state.read().today.leaves, 0);
+  assert.equal(state.read().today.progress, 19);
+  assert.equal(state.read().totalLeaves, 2);
+});
+
 test("rollover and the server's immutable credited date reconcile a delayed save to the correct day", (t) => {
   const state = setup(t);
   state.tracker.addReview("old");
-  const nextDay = {
-    ...day,
-    creditedDate: "2026-11-13",
-    startAt: day.nextStartAt,
-    nextStartAt: "2026-11-14T02:00:00Z",
-  };
   state.tracker.setDay(nextDay);
   assert.equal(state.read().today.completions, 0);
   assert.equal(state.read().days.at(-2).completions, 20);
@@ -182,8 +201,24 @@ test("rollover and the server's immutable credited date reconcile a delayed save
   state.tracker.completeSave("new", nextDay.creditedDate);
   assert.equal(state.read().today.completions, 2);
   assert.equal(state.read().days.at(-2).completions, 19);
-  assert.equal(state.read().totalLeaves, 2);
+  assert.equal(state.read().days.at(-2).leaves, 0);
+  assert.equal(state.read().today.leaves, 1);
+  assert.equal(state.read().today.progress, 1);
+  assert.equal(state.read().totalLeaves, 3);
   assert.equal(state.read().currentStreak, 3);
+});
+
+test("a late credit for yesterday can complete a leaf with today's confirmed answers", () => {
+  const data = baseline(13);
+  const yesterday = data.days.at(-2);
+  yesterday.completions = 6;
+  data.today.progress = 19;
+  const result = activity.projectStudyActivity(data, [yesterday.date]);
+  assert.equal(result.days.at(-2).completions, 7);
+  assert.equal(result.days.at(-2).leaves, 0);
+  assert.equal(result.today.leaves, 1);
+  assert.equal(result.today.progress, 0);
+  assert.equal(result.totalLeaves, 3);
 });
 
 test("unknown initial totals remain unknown; the first confirmed snapshot does not double-count early clicks", async (t) => {

@@ -97,6 +97,27 @@ test("19 → 20 → 21 and 39 → 40 are global durable totals across sets, sess
   assert.equal((await snapshot()).totalLeaves, 2);
 });
 
+test("7 answers before 2 am and 13 after earn one leaf on the second study day", async () => {
+  const set = await makeSet(20);
+  const before = new Date("2026-11-10T01:59:59Z");
+  const after = new Date("2026-11-10T02:00:00Z");
+  for (let i = 0; i < 7; i++) await save(set, i, before);
+  const rollover = await activity.getStudyActivity(userId, after, 1);
+  assert.equal(rollover.today.completions, 0);
+  assert.equal(rollover.today.progress, 7);
+  assert.equal(rollover.totalLeaves, 0);
+
+  for (let i = 7; i < 20; i++) await save(set, i, after);
+  const result = await activity.getStudyActivity(userId, after, 2);
+  assert.deepEqual(result.days, [
+    { date: "2026-11-09", completions: 7, leaves: 0 },
+    { date: "2026-11-10", completions: 13, leaves: 1 },
+  ]);
+  assert.equal(result.today.progress, 0);
+  assert.equal(result.totalLeaves, 1);
+  assert.equal(result.currentStreak, 2);
+});
+
 test("concurrent threshold saves and duplicate retries count exactly once", async () => {
   await receipts(19, "2026-11-10");
   const set = await makeSet(2);
@@ -217,7 +238,7 @@ test("zero-filled bounded calendars, partial days, lifetime leaves and streaks i
   let result = await snapshot();
   assert.equal(result.days.length, 365);
   assert.equal(result.currentStreak, 0);
-  await receipts(40, "2024-01-01");
+  await receipts(55, "2024-01-01");
   for (const date of ["2026-11-05", "2026-11-06", "2026-11-07", "2026-11-09"])
     await receipts(1, date);
   result = await activity.getStudyActivity(userId, now, 7);
@@ -225,12 +246,15 @@ test("zero-filled bounded calendars, partial days, lifetime leaves and streaks i
   assert.equal(result.currentStreak, 1);
   assert.equal(result.longestStreak, 3);
   assert.equal(result.totalLeaves, 2);
+  assert.equal(result.today.progress, 19);
   assert.equal(result.days.at(-1).completions, 0);
   await receipts(1, "2026-11-10");
   result = await snapshot();
   assert.equal(result.currentStreak, 2);
   assert.equal(result.longestStreak, 3);
-  assert.equal(result.today.progress, 1);
+  assert.equal(result.today.leaves, 1);
+  assert.equal(result.totalLeaves, 3);
+  assert.equal(result.today.progress, 0);
   const westward = await activity.getStudyActivity(
     userId,
     new Date("2026-11-09T12:00:00Z"),

@@ -12,6 +12,7 @@
 
 ## Study
 
+- [x] Carry partial progress toward the next leaf across [study days](study/progress.md#the-study-day) so 7 answers today and 13 tomorrow earn one leaf.
 - [x] Change the study activity heatmap to a GitHub-style grid with one column per week and one row per day of the week.
 - [x] Trace how spaced repetition works, from [rating an answer](study/sessions.md) to calculating the next due date and deciding [when the card appears again](study/order.md).
 - [x] Let users edit the current card without leaving the study session.

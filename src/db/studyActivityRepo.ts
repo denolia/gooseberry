@@ -3,6 +3,8 @@ import { getDb } from "@/db/drizzle";
 import { getStudyDay, serializeStudyDay } from "@/db/studyDay";
 import {
   COMPLETIONS_PER_LEAF,
+  dailyLeafCount,
+  leafCount,
   type StudyActivity,
 } from "@/lib/review/activity";
 
@@ -25,7 +27,7 @@ export async function getStudyActivity(
   const result = await getDb().execute(sql`
     WITH daily AS (
       SELECT credited_date, count(*)::integer AS completions,
-        (count(*) / ${COMPLETIONS_PER_LEAF})::integer AS leaves
+        sum(count(*)) OVER (ORDER BY credited_date) AS running_total
       FROM study_activity WHERE user_id = ${userId}
         AND NOT EXISTS (SELECT 1 FROM study_review_undo undo WHERE undo.review_id = study_activity.review_id)
       GROUP BY credited_date
@@ -35,14 +37,14 @@ export async function getStudyActivity(
     ), streaks AS (
       SELECT count(*)::integer AS length, min(credited_date) AS first_day, max(credited_date) AS last_day FROM islands GROUP BY island
     ), summary AS (
-      SELECT coalesce((SELECT sum(leaves) FROM daily), 0)::integer AS total_leaves,
+      SELECT coalesce((SELECT max(running_total) FROM daily), 0) AS total_completions,
         coalesce(max(length), 0)::integer AS longest_streak,
         coalesce(max(least(last_day, ${day.creditedDate}::date) - first_day + 1)
           FILTER (WHERE first_day <= ${day.creditedDate}::date AND last_day >= ${day.creditedDate}::date - 1), 0)::integer AS current_streak
       FROM streaks
     )
     SELECT calendar.date::date::text AS date, coalesce(daily.completions, 0) AS completions,
-      coalesce(daily.leaves, 0) AS leaves, summary.*
+      coalesce(daily.running_total, 0) AS running_total, summary.*
     FROM generate_series(${day.creditedDate}::date - (${size}::integer - 1), ${day.creditedDate}::date, interval '1 day') calendar(date)
     LEFT JOIN daily ON daily.credited_date = calendar.date::date CROSS JOIN summary
     ORDER BY calendar.date
@@ -50,21 +52,26 @@ export async function getStudyActivity(
   const rows = result.rows as {
     date: string;
     completions: number;
-    leaves: number;
-    total_leaves: number;
+    running_total: number;
+    total_completions: number;
     longest_streak: number;
     current_streak: number;
   }[];
-  const days = rows.map((row) => ({
-    date: row.date,
-    completions: Number(row.completions),
-    leaves: Number(row.leaves),
-  }));
+  const days = rows.map((row) => {
+    const completions = Number(row.completions);
+    const total = Number(row.running_total);
+    return {
+      date: row.date,
+      completions,
+      leaves: dailyLeafCount(total, completions),
+    };
+  });
   const today = days.at(-1)!;
+  const total = Number(rows[0].total_completions);
   return {
     studyDay: serializeStudyDay(day, now),
-    today: { ...today, progress: today.completions % COMPLETIONS_PER_LEAF },
-    totalLeaves: Number(rows[0].total_leaves),
+    today: { ...today, progress: total % COMPLETIONS_PER_LEAF },
+    totalLeaves: leafCount(total),
     longestStreak: Number(rows[0].longest_streak),
     currentStreak: Number(rows[0].current_streak),
     days,

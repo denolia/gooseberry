@@ -300,12 +300,12 @@ test("undo removes credit from its original day across 2 am; correction earns cr
   );
 });
 
-test("undo reverses a leaf threshold and retains other completion receipts", async () => {
+test("undo reverses a leaf earned with progress from the previous day", async () => {
   const set = await makeSet();
   await client.query(
     `INSERT INTO study_activity (review_id,user_id,completed_at,credited_date,study_time_zone,template_key,study_card_id,word_set_item_id,word_set_id)
-    SELECT gen_random_uuid(),$1,$2,'2026-11-10','UTC','recognition',gen_random_uuid(),gen_random_uuid(),gen_random_uuid() FROM generate_series(1,19)`,
-    [userId, now],
+    SELECT gen_random_uuid(),$1,'2026-11-09T12:00Z','2026-11-09','UTC','recognition',gen_random_uuid(),gen_random_uuid(),gen_random_uuid() FROM generate_series(1,19)`,
+    [userId],
   );
   const input = submission(set);
   await repo.recordReview(input);

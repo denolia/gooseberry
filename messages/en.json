@@ -491,7 +491,7 @@
     "interfaceLanguage": "Interface language",
     "chooseTheLanguageForButtonsTabsAndOtherInterfaceTextYour": "Choose the language for buttons, tabs, and other interface text. Your choice is saved to your profile.",
     "requestSent": "Sent {date}. You’ll receive access after an administrator approves it.",
-    "studyDaySettingsHelp": "Your allowance, leaves and streaks reset at 2 am in this time zone. The allowance applies to each set. Time-zone changes take effect at the next study-day boundary."
+    "studyDaySettingsHelp": "At 2 am in this time zone, a new day starts for your streak and each set’s new-word allowance resets. Time-zone changes take effect at the start of the next study day."
   },
   "reviewSession": {
     "cardActions": "Card actions",
@@ -1179,7 +1179,7 @@
     "loading": "Loading activity…",
     "stale": "Activity could not refresh. Showing the last confirmed progress.",
     "lifetime": "{leaves, plural, one {# leaf earned} other {# leaves earned}} · Longest streak: {days, plural, one {# day} other {# days}}",
-    "dayPolicy": "Days reset at 2 am ({zone}). Every saved exercise counts, including Again. Partial leaves reset each day. Calendar shading shows saved exercise counts, from light to dark.",
+    "dayPolicy": "Study days start at 2 am ({zone}). You earn a leaf for every 20 saved exercises, even across days. Answers rated Again count too. Darker squares show days with more saved exercises.",
     "dayCount": "{date}: {count, plural, one {# saved exercise} other {# saved exercises}}",
     "dailyList": "Daily counts (accessible table)",
     "date": "Study date",

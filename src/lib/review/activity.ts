@@ -1,6 +1,16 @@
 import type { StudyDay } from "./exposure";
 
 export const COMPLETIONS_PER_LEAF = 20;
+
+export function leafCount(completions: number) {
+  return Math.floor(completions / COMPLETIONS_PER_LEAF);
+}
+
+// Credit each leaf to the day that crossed its threshold.
+export function dailyLeafCount(totalThroughDay: number, completions: number) {
+  return leafCount(totalThroughDay) - leafCount(totalThroughDay - completions);
+}
+
 export type StudyActivityDay = {
   date: string;
   completions: number;
@@ -8,6 +18,7 @@ export type StudyActivityDay = {
 };
 export type StudyActivity = {
   studyDay: StudyDay;
+  // Progress is the lifetime remainder, even on a day with no answers.
   today: StudyActivityDay & { progress: number };
   totalLeaves: number;
   currentStreak: number;
@@ -31,12 +42,26 @@ export function projectStudyActivity(
   const daily = new Map(baseline.days.map((day) => [day.date, { ...day }]));
   if (!daily.has(baseline.today.date))
     daily.set(baseline.today.date, { ...baseline.today });
-  let totalLeaves = baseline.totalLeaves;
+  let total =
+    baseline.totalLeaves * COMPLETIONS_PER_LEAF + baseline.today.progress;
+  let firstChanged: string | undefined;
   for (const date of dates) {
     const day = daily.get(date) ?? { date, completions: 0, leaves: 0 };
-    const leaves = Math.floor((day.completions + 1) / COMPLETIONS_PER_LEAF);
-    totalLeaves += leaves - day.leaves;
-    daily.set(date, { date, completions: day.completions + 1, leaves });
+    day.completions++;
+    daily.set(date, day);
+    total++;
+    if (!firstChanged || date < firstChanged) firstChanged = date;
+  }
+  // A late credit can move a leaf on a later day. Work back from the lifetime
+  // total so earlier answers outside the calendar still count.
+  const affected = [...daily.keys()].filter(
+    (date) => firstChanged && date >= firstChanged,
+  );
+  let runningTotal = total;
+  for (const date of affected.sort().reverse()) {
+    const day = daily.get(date)!;
+    day.leaves = dailyLeafCount(runningTotal, day.completions);
+    runningTotal -= day.completions;
   }
   const date = studyDay.creditedDate ?? baseline.today.date;
   const todayNumber = dateNumber(date);
@@ -72,8 +97,8 @@ export function projectStudyActivity(
     ...baseline,
     studyDay,
     days,
-    today: { ...today, progress: today.completions % COMPLETIONS_PER_LEAF },
-    totalLeaves,
+    today: { ...today, progress: total % COMPLETIONS_PER_LEAF },
+    totalLeaves: leafCount(total),
     currentStreak: Math.max(
       0,
       ...merged

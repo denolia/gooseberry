@@ -38,7 +38,7 @@ test("Study Sets keeps lifetime leaves and the current streak on a fresh day", (
   assert.match(html, /<strong aria-hidden="true">2<\/strong>/);
 });
 
-test("activity summary shows lifetime leaves alongside daily progress and history", () => {
+test("activity summary shows lifetime leaves alongside progress and daily history", () => {
   const html = render({ data: base });
   assert.match(html, /role="img" aria-label="4 leaves in total"/);
   assert.match(html, /<strong>7<\/strong><span>\/ 20<\/span>/);
@@ -88,10 +88,10 @@ test("empty, loading and failed activity never invent rewards and failures offer
     render({
       data: {
         ...base,
-        today: { ...base.today, completions: 0, leaves: 0, progress: 0 },
+        today: { ...base.today, completions: 0, leaves: 0 },
       },
     }),
-    /0 saved exercises today/,
+    /0 saved exercises today · 7\/20/,
   );
   assert.match(
     render({ data: base, isError: true }),
