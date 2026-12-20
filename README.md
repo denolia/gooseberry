@@ -103,3 +103,14 @@ not provide. The two packages expose separate `tsc` and `tsc6` commands. Keep th
 compatibility package until those helpers no longer need the TypeScript 6 API.
 Node types follow the Node 26 runtime, and NextAuth stays on the v5 beta release
 track.
+
+## Maintenance checks
+
+Run `pnpm maintenance --dry-run` to preview the checks. Run `pnpm maintenance`
+with a signed-in Codex CLI on `PATH` to execute them. Check `codex --version`
+after switching Node versions if you installed the CLI through npm.
+
+Each Markdown file directly under `harness/maintenance/` runs in filename
+order in a fresh Codex session with live search and automatic approval review.
+Review the prompts before running them, since they can edit the checkout.
+Reports print to the terminal. The runner stops if a check exits unsuccessfully.
