@@ -8,3 +8,7 @@
 ## Statistics
 
 - [ ] Show usage for translations, study and read mode separately so users can compare them at a glance. Remove repeated information and replace long paragraphs with short labels and key figures.
+
+## Study streaks
+
+- [ ] Let users spend 3 leaves to make up for one skipped study day and restore their streak.
