@@ -52,7 +52,9 @@ import {
 } from "@/lib/review/templates";
 import { exerciseFieldLanguage } from "./exercises";
 import { StudyAnswer, StudyDetails } from "./StudyAnswer";
+import { MoveWordDialog } from "@/components/anki/MoveWordDialog";
 import type { SavedNote } from "@/components/anki/noteClient";
+import type { WordSetOption } from "@/components/anki/useWordSets";
 import { StudyCardEditorDialog } from "./StudyCardEditorDialog";
 import styles from "./ReviewSession.module.css";
 import { useStudyExposure, type ActivatedStudyCard } from "./useStudyExposure";
@@ -133,7 +135,9 @@ export function ReviewSession({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [cards, setCards] = useState<ReviewCard[]>([]);
-  const [cardAction, setCardAction] = useState<"menu" | "editor" | null>(null);
+  const [cardAction, setCardAction] = useState<
+    "menu" | "editor" | "move" | null
+  >(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuContainer = useRef<HTMLDivElement>(null);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -834,6 +838,24 @@ export function ReviewSession({
     menuButton.current?.focus();
   }
 
+  function refreshAfterNoteChange(updated: ReviewCard[]) {
+    // A refill requested before the change can still contain the old note.
+    queueGenerationRef.current++;
+    if (cardsRef.current[0]?.id !== updated[0]?.id) {
+      clearExposure();
+      presentedCardIdRef.current = null;
+      const next = updated[0];
+      const draft = next && draftsRef.current.get(next.id);
+      setTypedAnswer(draft?.typedAnswer ?? "");
+      setRevealed(draft?.revealed ?? false);
+      revealedCardIdRef.current = draft?.revealed ? next.id : null;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    updateCards(updated);
+    closeCardActions();
+    void loadCards();
+  }
+
   function applyEditedNote(note: SavedNote) {
     const allowed = getApplicableNoteTemplateKeys(note);
     const content = {
@@ -841,8 +863,7 @@ export function ReviewSession({
       translation: note.translation,
       ...studyContent(note),
     };
-    const previous = cardsRef.current;
-    const updated = previous.flatMap((exercise) => {
+    const updated = cardsRef.current.flatMap((exercise) => {
       if (exercise.wordSetItemId !== note.id) return [exercise];
       return allowed.includes(exercise.templateKey)
         ? [{ ...exercise, ...content }]
@@ -855,21 +876,43 @@ export function ReviewSession({
       )
         scheduledReviewsRef.current.delete(exercise.id);
     }
-    queueGenerationRef.current++;
-    if (previous[0]?.id !== updated[0]?.id) {
-      clearExposure();
-      presentedCardIdRef.current = null;
-      const next = updated[0];
-      const draft = next && draftsRef.current.get(next.id);
-      setTypedAnswer(draft?.typedAnswer ?? "");
-      setRevealed(draft?.revealed ?? false);
-      revealedCardIdRef.current = draft?.revealed ? next.id : null;
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-    updateCards(updated);
-    closeCardActions();
+    refreshAfterNoteChange(updated);
     void queryClient.invalidateQueries({ queryKey: ["wordSets"] });
-    void loadCards();
+  }
+
+  function removeNoteFromSession(itemId: string) {
+    // Undo must not bring a note back into a session it no longer belongs to.
+    historyRef.current = historyRef.current.filter(({ card: exercise }) => {
+      if (exercise.wordSetItemId !== itemId) return true;
+      scheduledReviewsRef.current.delete(exercise.id);
+      ignoredCardIdsRef.current.delete(exercise.id);
+      return false;
+    });
+    setUndoCount(historyRef.current.length);
+    const remaining = cardsRef.current.filter((exercise) => {
+      if (exercise.wordSetItemId !== itemId) return true;
+      draftsRef.current.delete(exercise.id);
+      return false;
+    });
+    refreshAfterNoteChange(remaining);
+  }
+
+  function applyMovedNote(itemId: string, destination: WordSetOption) {
+    if (scope.kind === "sets" && !scope.setIds.includes(destination.id)) {
+      removeNoteFromSession(itemId);
+      return;
+    }
+    refreshAfterNoteChange(
+      cardsRef.current.map((exercise) =>
+        exercise.wordSetItemId === itemId
+          ? {
+              ...exercise,
+              wordSetId: destination.id,
+              wordSetName: destination.name,
+            }
+          : exercise,
+      ),
+    );
   }
 
   useEffect(() => {
@@ -1282,9 +1325,19 @@ export function ReviewSession({
                   >
                     {t("wordSetManager.editCard")}
                   </button>
+                  <button
+                    type="button"
+                    disabled={gradeUnsettled}
+                    onClick={() => {
+                      menuButton.current?.focus();
+                      setCardAction("move");
+                    }}
+                  >
+                    {t("moveWordDialog.moveToAnotherSet")}
+                  </button>
                   {gradeUnsettled && (
                     <small role="status">
-                      {t("reviewSession.finishGradeBeforeEdit")}
+                      {t("reviewSession.finishGradeBeforeChanges")}
                     </small>
                   )}
                 </div>
@@ -1307,6 +1360,25 @@ export function ReviewSession({
             itemId={card.wordSetItemId}
             onSaved={applyEditedNote}
             onCancel={closeCardActions}
+          />
+        )}
+        {cardAction === "move" && (
+          <MoveWordDialog
+            item={{
+              id: card.wordSetItemId,
+              original: card.original,
+              translation: card.translation,
+            }}
+            sourceSet={{
+              id: card.wordSetId,
+              name: card.wordSetName,
+              sourceLang: card.sourceLang,
+              targetLang: card.targetLang,
+            }}
+            onMoved={(destination) =>
+              applyMovedNote(card.wordSetItemId, destination)
+            }
+            onClose={closeCardActions}
           />
         )}
 

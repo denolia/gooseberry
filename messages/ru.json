@@ -495,7 +495,7 @@
   },
   "reviewSession": {
     "cardActions": "Действия с карточкой",
-    "finishGradeBeforeEdit": "Чтобы редактировать карточку, дождитесь сохранения предыдущей оценки.",
+    "finishGradeBeforeChanges": "Чтобы изменить карточку, дождитесь сохранения предыдущей оценки.",
     "moreDetails": "Подробнее",
     "alternatives": "Другие переводы",
     "literalMeaning": "Буквальное значение",

@@ -40,8 +40,13 @@ to the same prompt and typed draft. **Save changes** updates the current exercis
 and other exercises for this note in the queue. If the edit disables the current
 exercise, study advances without recording a rating.
 
-When a rating for this note is still saving, Edit card becomes available after
-the save finishes. If the save fails, use **Retry** or **Ignore** in the study view.
+Choose **⋮ → Move to another set** to [move the note](../vocabulary/study-sets.md#edit-move-or-remove-a-note)
+with its review history. If the destination is part of this session, you keep
+the current exercise and typed draft. Otherwise, study skips the note's
+exercises and continues without rating the current one.
+
+Card actions become available once the previous rating for this note finishes
+saving. If the save fails, use **Retry** or **Ignore** in the study view.
 
 ## After reveal
 

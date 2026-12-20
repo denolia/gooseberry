@@ -495,7 +495,7 @@
   },
   "reviewSession": {
     "cardActions": "Card actions",
-    "finishGradeBeforeEdit": "Finish saving the previous rating for this card to edit it.",
+    "finishGradeBeforeChanges": "Finish saving the previous rating before changing this card.",
     "moreDetails": "More details",
     "alternatives": "Other translations",
     "literalMeaning": "Literal meaning",

@@ -240,9 +240,10 @@
   z-index: 3;
   inset-inline-end: 0;
   top: calc(100% + 0.5rem);
+  display: grid;
   width: max-content;
   min-width: 10rem;
-  max-width: 13rem;
+  max-width: min(18rem, calc(100vw - 7rem));
   padding: 0.35rem;
   background: var(--surface-raised);
   border: 1px solid var(--border-color);
@@ -291,7 +292,8 @@
   color: var(--text-secondary);
 }
 
-.exitButton:hover {
+.exitButton:hover,
+.exitButton[aria-expanded="true"] {
   background: var(--button-secondary-hover);
   color: var(--foreground);
 }

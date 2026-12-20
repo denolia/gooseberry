@@ -348,6 +348,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       ...display,
       "./StudyAnswer": { StudyAnswer, StudyDetails },
       "./StudyCardEditorDialog": { StudyCardEditorDialog: "editor-dialog" },
+      "@/components/anki/MoveWordDialog": { MoveWordDialog: "move-dialog" },
       "@/lib/vocabulary/studyFields": loadSourceModule(
         "src/lib/vocabulary/studyFields.ts",
       ),
@@ -1960,7 +1961,7 @@ const editedNote = {
   ],
   studyExampleIndex: 1,
 };
-function openActions(session) {
+function openActions(session, label = "Edit card") {
   const button = nodes(
     session.render(),
     (node) => node.props["aria-label"] === "Card actions",
@@ -1968,7 +1969,7 @@ function openActions(session) {
   button.props.onClick();
   return nodes(
     session.render(),
-    (node) => node.type === "button" && text(node) === "Edit card",
+    (node) => node.type === "button" && text(node) === label,
   )[0];
 }
 function openEditor(session) {
@@ -2061,7 +2062,7 @@ test("disabling visible example recall advances without grading and ignores a la
   assert.match(text(await session.ready()), /caught up/);
 });
 
-test("editing a sibling waits for its pending grade, and Undo stays in the panel", async (t) => {
+test("card actions wait for a sibling's pending grade, and Undo stays in the panel", async (t) => {
   const saving = Promise.withResolvers();
   const first = { ...fixture, wordSetItemId: editedNote.id };
   const second = {
@@ -2079,6 +2080,11 @@ test("editing a sibling waits for its pending grade, and Undo stays in the panel
   session.key("2");
   await nextTick();
   assert.equal(openActions(session).props.disabled, true);
+  assert.equal(
+    nodes(session.render(), (n) => text(n) === "Move to another set")[0].props
+      .disabled,
+    true,
+  );
   session.key("z", { ctrlKey: true });
   assert.equal(session.undos.length, 0);
   saving.resolve({});
@@ -2089,4 +2095,80 @@ test("editing a sibling waits for its pending grade, and Undo stays in the panel
     false,
   );
   assert.equal(undoButton(panel(tree)).props.disabled, false);
+});
+
+const destination = {
+  id: "set-2",
+  name: "Travel",
+  sourceLang: "fi",
+  targetLang: "ru",
+};
+
+function openMove(session) {
+  const action = openActions(session, "Move to another set");
+  assert.equal(action.props.disabled, false);
+  action.props.onClick();
+  return nodes(session.render(), (node) => node.type === "move-dialog")[0]
+    .props;
+}
+
+test("moving within the selection keeps the draft and updates the set for all exercises of the note", async (t) => {
+  const first = {
+    ...fixture,
+    wordSetItemId: "note",
+    templateKey: "type_answer",
+  };
+  const sibling = { ...first, id: "reverse", templateKey: "production" };
+  const session = setup(t, [first, sibling], ReviewMode.Simple, {
+    scope: { kind: "sets", setIds: ["set-1", destination.id] },
+  });
+  const input = (tree) => nodes(tree, (n) => n.type === "input")[0];
+  input(await session.ready()).props.onChange({ target: { value: "draft" } });
+  const dialog = openMove(session);
+  assert.equal(dialog.item.id, first.wordSetItemId);
+  assert.equal(dialog.sourceSet.id, first.wordSetId);
+  assert.equal(dialog.sourceSet.sourceLang, first.sourceLang);
+  session.key("Enter");
+  dialog.onClose();
+  assert.equal(input(session.render()).props.value, "draft");
+  openMove(session).onMoved(destination);
+  const tree = await session.ready();
+  assert.equal(input(tree).props.value, "draft");
+  assert.match(text(tree), /Travel/);
+  assert.equal(session.activations.length, 1);
+  session.key(" ");
+  session.render();
+  session.key("2");
+  await session.ready();
+  assert.equal(
+    session.submissions[0].exposureId,
+    session.activations[0].exposureId,
+  );
+  assert.equal(openEditor(session).setId, destination.id);
+});
+
+test("moving outside the selection skips the whole note without grading, even after a late refill", async (t) => {
+  const first = { ...fixture, wordSetItemId: "note" };
+  const sibling = { ...first, id: "reverse", templateKey: "production" };
+  const other = { ...fixture, id: "other", original: "other word" };
+  const stale = Promise.withResolvers();
+  let refills = 0;
+  const session = setup(t, [first, sibling, other], ReviewMode.Simple, {
+    filter: "due_only",
+    loadQueue: () => (++refills === 1 ? stale.promise : { cards: [] }),
+  });
+  await session.ready();
+  session.focus();
+  session.key(" ");
+  session.render();
+  openMove(session).onMoved(destination);
+  assert.match(text(session.render()), /other word/);
+  stale.resolve({ cards: [first, sibling] });
+  await session.ready();
+  assert.equal(refills, 2);
+  assert.equal(session.submissions.length, 0);
+  session.key(" ");
+  session.render();
+  session.key("2");
+  assert.match(text(await session.ready()), /caught up/);
 });

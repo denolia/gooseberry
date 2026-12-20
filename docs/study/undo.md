@@ -28,6 +28,9 @@ Editing a card adds no undo step. If you edit a note and then undo its last
 rating, the exercise uses the saved wording. If the edit disabled the exercise,
 Undo reverses the rating and study continues with the next available exercise.
 
+Moving a note keeps its review history. If the destination is outside the
+selected sets, Undo skips that note's ratings for the rest of the session.
+
 ## If a save is still pending
 
 Undo works before a save finishes. A late save or duplicate retry cannot bring
