@@ -1,5 +1,10 @@
 # Done
 
+## Ask AI about a word
+
+- [x] Open **Ask AI** from a translation with the current word or phrase ready to edit before sending. (2026-12-30, `8238bdd`)
+- [x] Open **Etymology** to stream the word’s origin and ask follow-up questions in the same chat. (2026-12-30, `a088c65`)
+
 ## Dependency updates
 
 - [x] **Security** — Update Next.js, React, React DOM and Zod, then refresh `pnpm-lock.yaml`.
