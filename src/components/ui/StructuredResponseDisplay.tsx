@@ -67,7 +67,16 @@ export function StructuredResponseDisplay({
         targetLang={targetLang}
         actions={
           context
-            ? [{ label: t("wordChat.ask"), onSelect: () => setChat(context) }]
+            ? [
+                {
+                  label: t("wordChat.ask"),
+                  onSelect: () => setChat({ ...context, mode: "ask" }),
+                },
+                {
+                  label: t("wordChat.etymology"),
+                  onSelect: () => setChat({ ...context, mode: "etymology" }),
+                },
+              ]
             : []
         }
       >

@@ -299,6 +299,7 @@
   },
   "wordChat": {
     "ask": "Ask AI",
+    "etymology": "Etymology",
     "message": "Ask a question…",
     "send": "Send message",
     "close": "Close chat",

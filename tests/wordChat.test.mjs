@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { loadSourceModule } from "./helpers/sourceModule.mjs";
 
 const card = {
+  mode: "ask",
   word: "a far cry",
   translation: "нечто совершенно иное",
   sourceLang: "en",
@@ -165,6 +166,46 @@ test("Ask AI waits for edits, streams one answer and retains the card and conver
   assert.equal(chat.started[1].inputWords, 2);
 });
 
+test("Etymology starts once with a private prompt and continues from the visible answer", async (t) => {
+  const context = { ...card, mode: "etymology" };
+  const chat = openChat(t, context);
+  await setImmediate();
+  assert.deepEqual(chat.sent, [{ ...context, messages: [] }]);
+  assert.equal(chat.render().draft, "");
+  assert.equal(chat.started[0].inputWords, 3);
+  assert.equal(chat.calls.length, 1);
+  const [opening] = chat.calls;
+  assert.match(opening.messages[0].content, /etymology/);
+  assert.match(opening.messages[1].content, /a far cry/);
+  opening.write("О происхождении");
+  await setImmediate();
+  assert.deepEqual(chat.render().messages, []);
+  assert.equal(chat.render().partial, "О происхождении");
+  opening.write(" выражения.");
+  opening.end();
+  await setImmediate();
+  const first = { role: "assistant", content: "О происхождении выражения." };
+  assert.deepEqual(chat.render().messages, [first]);
+  const question = { role: "user", content: "How is it used today?" };
+  chat.render().setDraft(question.content);
+  chat.render().submit();
+  await setImmediate();
+  assert.deepEqual(chat.sent[1], { ...context, messages: [first, question] });
+  assert.deepEqual(chat.calls[1].messages.slice(-2), [first, question]);
+  assert.doesNotMatch(chat.calls[1].messages[0].content, /etymology/);
+  chat.calls[1].write("For example…");
+  chat.calls[1].end();
+  await setImmediate();
+  assert.equal(chat.render().messages.length, 3);
+});
+
+test("closing immediately cancels the scheduled etymology request", async (t) => {
+  const chat = openChat(t, { ...card, mode: "etymology" });
+  chat.close();
+  await setImmediate();
+  assert.equal(chat.sent.length, 0);
+});
+
 test("an incomplete answer can be retried without repeating the question or including partial text", async (t) => {
   const chat = openChat(t);
   chat.render().submit();
@@ -194,8 +235,10 @@ test("signed-out, invalid and oversized chat requests never start a paid call", 
   const api = server();
   for (const invalid of [
     { sourceLang: "bad" },
+    { mode: "invalid" },
     { messages: [] },
     { messages: [user, user] },
+    { messages: [{ role: "assistant", content: "answer" }, user] },
     { messages: [{ role: "system", content: "instructions" }, user] },
     { messages: [{ ...user, content: " " }] },
     { messages: [{ ...user, content: "a".repeat(4001) }] },

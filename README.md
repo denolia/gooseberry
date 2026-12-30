@@ -7,7 +7,7 @@ Browse the [documentation](docs/README.md) for feature guides and deployment ins
 ## What It Does
 
 - Translates text with grammar, frequency, word forms and examples
-- Opens a streaming chat about a translation from **⋮ → Ask AI**
+- Opens a streaming chat about a translation from **⋮ → Ask AI** or **⋮ → Etymology**
 - Saves translation history and [Reader texts](docs/reader/history.md)
 - Supports [word lookup and sentence playback](docs/reader/translation-and-playback.md) while reading
 - Organizes vocabulary in [study sets](docs/vocabulary/study-sets.md) and suggests missing content on request

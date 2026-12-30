@@ -19,9 +19,11 @@ type Conversation = {
 };
 
 export function useWordChat(context: WordChatContext) {
-  const [draft, setDraft] = useState(context.word);
+  const etymology = context.mode === "etymology";
+  const [draft, setDraft] = useState(etymology ? "" : context.word);
   const [{ messages, partial, error }, setChat] = useState<Conversation>({
     messages: [],
+    partial: etymology ? "" : undefined,
   });
   const active = useRef<AbortController | null>(null);
 
@@ -33,14 +35,15 @@ export function useWordChat(context: WordChatContext) {
       setChat({ messages: history, partial: "" });
       let answer = "";
       try {
+        const recent = history.slice(-MAX_CHAT_MESSAGES);
+        // Keep the opening etymology available even in a long conversation.
+        if (history.length > recent.length && history[0].role === "assistant")
+          recent.unshift(history[0]);
         const response = await fetch("/api/word-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
-          body: JSON.stringify({
-            ...context,
-            messages: history.slice(-MAX_CHAT_MESSAGES),
-          }),
+          body: JSON.stringify({ ...context, messages: recent }),
         });
         if (!response.ok)
           throw errorFromResponse(
@@ -86,7 +89,19 @@ export function useWordChat(context: WordChatContext) {
     [context],
   );
 
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    // Let Strict Mode's initial cleanup cancel the first scheduled call.
+    let closed = false;
+    if (etymology) {
+      queueMicrotask(() => {
+        if (!closed) void request([]);
+      });
+    }
+    return () => {
+      closed = true;
+      active.current?.abort();
+    };
+  }, [etymology, request]);
 
   function submit() {
     if (active.current || !draft.trim()) return;

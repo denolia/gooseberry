@@ -546,6 +546,30 @@ test("overflow keyboard opening, Escape and Tab preserve focus without dismissin
   assert.equal(card.document.activeElement, trigger.element);
 });
 
+test("keyboard users can reach either chat action and return to the card without saving", async (t) => {
+  const selected = [];
+  const card = setup(t, {
+    actions: ["Ask AI", "Etymology"].map((label) => ({
+      label,
+      onSelect: () => selected.push(label),
+    })),
+  });
+  const trigger = card.button("More translation actions");
+  const press = (key) =>
+    card.actionArea().props.onKeyDown({ key, preventDefault() {} });
+  trigger.props.onKeyDown({ key: "ArrowUp", preventDefault() {} });
+  card.render();
+  assert.equal(card.document.activeElement, card.button("Etymology").element);
+  press("ArrowDown");
+  assert.equal(card.document.activeElement, card.button("Ask AI").element);
+  press("End");
+  assert.equal(card.document.activeElement, card.button("Etymology").element);
+  await card.click("Etymology");
+  assert.equal(card.document.activeElement, trigger.element);
+  assert.deepEqual(selected, ["Etymology"]);
+  assert.equal(card.requests.length, 0);
+});
+
 test("outside pointer dismissal leaves outside focus alone while inside clicks keep the menu open", async (t) => {
   const card = setup(t, { actions: readerActions() });
   await card.click("More translation actions");

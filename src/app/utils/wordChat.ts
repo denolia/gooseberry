@@ -19,19 +19,21 @@ const message = z.discriminatedUnion("role", [
 
 export const WordChatRequest = z
   .strictObject({
+    mode: z.enum(["ask", "etymology"]),
     word: question,
     translation: z.string().trim().min(1).max(4000),
     sourceLang: z.enum(SourceLanguageCodeOptions),
     targetLang: z.enum(TargetLanguageCodeOptions),
-    messages: z.array(message).min(1).max(MAX_CHAT_MESSAGES),
+    messages: z.array(message).max(MAX_CHAT_MESSAGES + 1),
   })
-  .refine(
-    ({ messages }) =>
-      messages.length % 2 === 1 &&
-      messages.every(
-        (entry, i) => entry.role === (i % 2 ? "assistant" : "user"),
-      ),
-  );
+  .refine(({ mode, messages }) => {
+    if (!messages.length) return mode === "etymology";
+    return (
+      (mode === "etymology" || messages[0].role === "user") &&
+      messages.at(-1)?.role === "user" &&
+      messages.every((entry, i) => entry.role !== messages[i - 1]?.role)
+    );
+  });
 
 export type ChatMessage = z.infer<typeof message>;
 export type WordChatContext = Omit<z.infer<typeof WordChatRequest>, "messages">;

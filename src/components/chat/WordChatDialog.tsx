@@ -2,7 +2,7 @@
 
 import { memo, useId, useLayoutEffect, useRef } from "react";
 import Markdown from "react-markdown";
-import { ArrowUp, MessagesSquare, X } from "lucide-react";
+import { ArrowUp, History, MessagesSquare, X } from "lucide-react";
 import {
   MAX_QUESTION_LENGTH,
   type WordChatContext,
@@ -37,6 +37,8 @@ export default function WordChatDialog({
   const { draft, setDraft, messages, partial, busy, error, submit, retry } =
     useWordChat(context);
   const empty = !messages.length && !busy && !error;
+  const etymology = context.mode === "etymology";
+  const Icon = etymology ? History : MessagesSquare;
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -44,8 +46,13 @@ export default function WordChatDialog({
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     element.showModal();
-    input.current?.focus({ preventScroll: true });
-    input.current?.setSelectionRange(context.word.length, context.word.length);
+    if (!etymology) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.setSelectionRange(
+        context.word.length,
+        context.word.length,
+      );
+    }
 
     // On mobile the keyboard can shrink just the visual viewport.
     function fitViewport() {
@@ -62,7 +69,12 @@ export default function WordChatDialog({
       document.documentElement.style.overflow = previousOverflow;
       element.close();
     };
-  }, [context.word]);
+  }, [context.word, etymology]);
+
+  useLayoutEffect(() => {
+    if (etymology && messages.length === 1 && messages[0].role === "assistant")
+      input.current?.focus({ preventScroll: true });
+  }, [etymology, messages]);
 
   useLayoutEffect(() => {
     const log = transcript.current;
@@ -80,9 +92,9 @@ export default function WordChatDialog({
       }}
     >
       <header className={styles.header}>
-        <MessagesSquare size={20} aria-hidden="true" />
+        <Icon size={20} aria-hidden="true" />
         <h1 id={titleId}>
-          {t("wordChat.ask")}
+          {t(etymology ? "wordChat.etymology" : "wordChat.ask")}
           {!empty && <bdi>{context.word}</bdi>}
         </h1>
         <button
