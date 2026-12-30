@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-20T19:37:51.062Z",
         "reason": "Agent review: .streamError marks a conditional translation failure with role=alert. Its 3px accent matches the existing inline notice in ImportDeck.module.css."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/analyzer/TextAnalyzer.module.css"
+        ],
+        "createdAt": "2026-12-30T16:06:58.355Z",
+        "reason": "Agent review: .bestCandidate marks only the Reader’s best match, linking it to the highlighted words and the Best match label. The indicator dates to b6c90d6."
       }
     ]
   }
