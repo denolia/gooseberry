@@ -645,6 +645,8 @@
     "preparingYourTranslation": "Preparing your translation",
     "languageNotesExamples": "Language notes & examples",
     "history": "History",
+    "today": "Today",
+    "yesterday": "Yesterday",
     "loadingHistory": "Loading history…",
     "couldnTLoadHistory": "Couldn’t load history.",
     "noHistoryAvailable": "No history available.",

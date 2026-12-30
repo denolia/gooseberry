@@ -98,6 +98,10 @@ function getHistoryLabel(entry: TranslationEntry) {
     : label;
 }
 
+function localMidnight() {
+  return new Date().setHours(0, 0, 0, 0);
+}
+
 function HistoryList({
   entries,
   disabled,
@@ -125,9 +129,24 @@ function HistoryList({
   const listRef = useRef<HTMLUListElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
+  const [todayStart, setTodayStart] = useState(localMidnight);
+
+  useEffect(() => {
+    const refresh = () => setTodayStart(localMidnight());
+    const tomorrow = new Date(todayStart).setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(refresh, tomorrow - Date.now());
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [todayStart]);
 
   const dayLabels = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+    const today = formatter.format(todayStart);
+    // The instant before local midnight is yesterday even on a clock change.
+    const yesterday = formatter.format(todayStart - 1);
     let previousDay: string | undefined;
     return entries.map(({ createdAt }) => {
       if (!createdAt) return null;
@@ -136,9 +155,11 @@ function HistoryList({
       const day = formatter.format(timestamp);
       if (day === previousDay) return null;
       previousDay = day;
+      if (day === today) return t("wordInput.today");
+      if (day === yesterday) return t("wordInput.yesterday");
       return day;
     });
-  }, [entries, locale]);
+  }, [entries, locale, t, todayStart]);
 
   const updateScrollMargin = useCallback(() => {
     if (!listRef.current) return;

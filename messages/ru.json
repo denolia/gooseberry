@@ -645,6 +645,8 @@
     "preparingYourTranslation": "Подготовка перевода",
     "languageNotesExamples": "Языковые заметки и примеры",
     "history": "История",
+    "today": "Сегодня",
+    "yesterday": "Вчера",
     "loadingHistory": "Загрузка истории…",
     "couldnTLoadHistory": "Не удалось загрузить историю.",
     "noHistoryAvailable": "Истории пока нет.",
