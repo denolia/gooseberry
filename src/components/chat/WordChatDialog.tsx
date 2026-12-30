@@ -43,8 +43,11 @@ export default function WordChatDialog({
   useLayoutEffect(() => {
     const element = dialog.current!;
     const viewport = window.visualViewport;
-    const previousOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
+    const root = document.documentElement.style;
+    const { overflow, scrollbarGutter } = root;
+    root.overflow = "hidden";
+    // The page normally reserves room for a scrollbar even when it's hidden.
+    root.scrollbarGutter = "auto";
     element.showModal();
     if (!etymology) {
       input.current?.focus({ preventScroll: true });
@@ -66,7 +69,8 @@ export default function WordChatDialog({
     return () => {
       viewport?.removeEventListener("resize", fitViewport);
       viewport?.removeEventListener("scroll", fitViewport);
-      document.documentElement.style.overflow = previousOverflow;
+      root.overflow = overflow;
+      root.scrollbarGutter = scrollbarGutter;
       element.close();
     };
   }, [context.word, etymology]);
