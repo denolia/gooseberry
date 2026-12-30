@@ -54,11 +54,24 @@
   left: 0;
   width: 100%;
   min-height: 2.375rem;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 0.45rem;
+  column-gap: 0.45rem;
   padding: 0.1rem 0 0.275rem;
   line-height: 1.35;
+}
+
+.historyDay {
+  grid-column: 1 / -1;
+  margin: 0.625rem 0 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.historyRow[data-index="0"] .historyDay {
+  margin-top: 0;
 }
 
 .historyRow > span {
@@ -103,7 +116,6 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  flex: 0 0 2rem;
   min-width: 2rem;
   width: 2rem;
   height: 2rem;

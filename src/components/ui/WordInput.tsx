@@ -121,10 +121,24 @@ function HistoryList({
 }) {
   "use no memo";
 
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const listRef = useRef<HTMLUListElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
+
+  const dayLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+    let previousDay: string | undefined;
+    return entries.map(({ createdAt }) => {
+      if (!createdAt) return null;
+      const timestamp = Date.parse(createdAt);
+      if (Number.isNaN(timestamp)) return null;
+      const day = formatter.format(timestamp);
+      if (day === previousDay) return null;
+      previousDay = day;
+      return day;
+    });
+  }, [entries, locale]);
 
   const updateScrollMargin = useCallback(() => {
     if (!listRef.current) return;
@@ -147,7 +161,7 @@ function HistoryList({
   // oxlint-disable-next-line react/incompatible-library -- "use no memo" keeps rows and height current as TanStack reuses the same virtualizer.
   const rowVirtualizer = useWindowVirtualizer<HTMLLIElement>({
     count: entries.length,
-    estimateSize: () => 38,
+    estimateSize: (index) => (dayLabels[index] ? 70 : 38),
     getItemKey: (index) => entries[index]?.historyId ?? `history-${index}`,
     overscan: 10,
     scrollMargin,
@@ -178,6 +192,7 @@ function HistoryList({
       >
         {rowVirtualizer.getVirtualItems().map((virtualRow) => {
           const entry = entries[virtualRow.index];
+          const dayLabel = dayLabels[virtualRow.index];
           return (
             <li
               key={virtualRow.key}
@@ -188,6 +203,7 @@ function HistoryList({
                 transform: `translateY(${virtualRow.start - scrollMargin}px)`,
               }}
             >
+              {dayLabel && <h4 className={styles.historyDay}>{dayLabel}</h4>}
               <button
                 className={styles.loadFromHistoryButton}
                 disabled={disabled}
