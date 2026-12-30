@@ -29,7 +29,7 @@ show 25 per page. Dates use UTC.
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Saved translations | History entries, including repeats. Unique entries ignore case and outer spaces and distinguish language pairs.                         |
 | Vocabulary         | Current notes, sets and sets exported at least once. Deleting content reduces these counts.                                             |
-| AI requests        | Translation, Reader analysis and missing-content attempts since tracking began, including pending and failed calls.                     |
+| AI requests        | Translation, word chat, Reader analysis and missing-content attempts since tracking began, including pending and failed calls.          |
 | Tokens             | Reported input and output. Cached input and reasoning tokens are already included in their respective totals. Missing usage is unknown. |
 
 A failed or pending call can still incur a charge. Usage tracking starts before
@@ -39,8 +39,8 @@ shows no cost estimates. Importing a deck adds no AI usage or translation histor
 ## Missing content limits
 
 [Generate missing content](../vocabulary/study-sets.md#fill-missing-fields)
-allows one pending request per note. Translation and Reader analysis have no
-per-user quotas and consume none of this allowance.
+allows one pending request per note. Translation, word chat and Reader
+analysis have no per-user quotas and consume none of this allowance.
 
 | Limit                       | Default                      |
 | --------------------------- | ---------------------------- |

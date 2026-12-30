@@ -17,6 +17,7 @@ export type AdminUserStats = {
   notes: number;
   translate_calls: number;
   analyze_calls: number;
+  word_chat_calls: number;
   enrich_calls: number;
   successful_calls: number;
   month_calls: number;
@@ -63,6 +64,7 @@ export async function getAdminUsers(query: string, page: number) {
     LEFT JOIN LATERAL (
       SELECT count(*) FILTER (WHERE operation = 'translate')::int translate_calls,
         count(*) FILTER (WHERE operation = 'analyze')::int analyze_calls,
+        count(*) FILTER (WHERE operation = 'word_chat')::int word_chat_calls,
         count(*) FILTER (WHERE operation = 'enrich')::int enrich_calls,
         count(*) FILTER (WHERE status = 'succeeded')::int successful_calls,
         count(*) FILTER (WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')::int month_calls,

@@ -1067,9 +1067,13 @@ export function TextAnalyzer() {
                           sourceLang={sourceCode}
                           targetLang={targetCode}
                           prepareCard={() => prepareCandidateCard(candidate)}
-                          onOpenTranslation={() =>
-                            openTranslation(candidate.expression)
-                          }
+                          actions={[
+                            {
+                              label: t("translationCard.openInTranslation"),
+                              onSelect: () =>
+                                openTranslation(candidate.expression),
+                            },
+                          ]}
                         >
                           <h2 className={styles.expression}>
                             {candidate.expression}

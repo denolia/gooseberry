@@ -178,6 +178,7 @@ export default async function AdminPage({
                   <strong>
                     {number(user.translate_calls)} {t("admin.translations")}{" "}
                     {number(user.analyze_calls)} {t("admin.analyses")}{" "}
+                    {number(user.word_chat_calls)} {t("admin.wordChatRequests")}{" "}
                     {number(user.enrich_calls)} {t("admin.enrichments")}
                   </strong>
                   <span>

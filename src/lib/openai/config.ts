@@ -17,6 +17,7 @@ function getReasoningEffort(value: string | undefined) {
 
 export function getOpenAIConfig(env: NodeJS.ProcessEnv = process.env) {
   return {
+    wordChatModel: DEFAULT_TEXT_MODEL,
     translationModel: env.OPENAI_TRANSLATION_MODEL ?? DEFAULT_TEXT_MODEL,
     analysisModel: env.OPENAI_TEXT_ANALYSIS_MODEL ?? DEFAULT_TEXT_MODEL,
     enrichmentModel: env.OPENAI_ENRICHMENT_MODEL ?? DEFAULT_TEXT_MODEL,

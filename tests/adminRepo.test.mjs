@@ -32,7 +32,8 @@ test("admin statistics execute after all migrations and count notes and enrichme
   await fixture.client.query(
     `INSERT INTO ai_usage (user_id,operation,model,status,input_words,input_tokens,output_tokens)
      VALUES ($1,'enrich','test','succeeded',2,100,40),($1,'enrich','test','failed',1,20,5),
-            ($1,'translate','test','succeeded',3,10,20),($2,'enrich','test','pending',1,NULL,NULL)`,
+            ($1,'translate','test','succeeded',3,10,20),($2,'enrich','test','pending',1,NULL,NULL),
+            ($1,'word_chat','test','succeeded',5,50,30)`,
     [userId, otherId],
   );
   let adminChecks = 0;
@@ -64,11 +65,12 @@ test("admin statistics execute after all migrations and count notes and enrichme
   assert.equal(user.notes, 3);
   assert.equal(user.enrich_calls, 2);
   assert.equal(user.translate_calls, 1);
-  assert.equal(user.successful_calls, 2);
+  assert.equal(user.word_chat_calls, 1);
+  assert.equal(user.successful_calls, 3);
   assert.equal(user.failed_calls, 1);
   assert.equal(user.pending_calls, 0);
-  assert.equal(user.input_tokens, 130);
-  assert.equal(user.output_tokens, 65);
+  assert.equal(user.input_tokens, 180);
+  assert.equal(user.output_tokens, 95);
   const other = result.users.find((entry) => entry.id === otherId);
   assert.equal(other.notes, 1);
   assert.equal(other.enrich_calls, 1);

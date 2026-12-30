@@ -5,7 +5,7 @@ import { aiUsage } from "@/db/schema";
 
 export async function startUsage(input: {
   userId: string;
-  operation: "translate" | "analyze";
+  operation: "translate" | "analyze" | "word_chat";
   model: string;
   inputWords: number;
 }) {

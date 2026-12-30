@@ -7,6 +7,7 @@ Browse the [documentation](docs/README.md) for feature guides and deployment ins
 ## What It Does
 
 - Translates text with grammar, frequency, word forms and examples
+- Opens a streaming chat about a translation from **⋮ → Ask AI**
 - Saves translation history and [Reader texts](docs/reader/history.md)
 - Supports [word lookup and sentence playback](docs/reader/translation-and-playback.md) while reading
 - Organizes vocabulary in [study sets](docs/vocabulary/study-sets.md) and suggests missing content on request
@@ -80,8 +81,9 @@ UTC day. Zero disables new generation. See
 The [OpenAI configuration](src/lib/openai/config.ts) defines the model defaults.
 Use `OPENAI_TRANSLATION_MODEL` for translation, `OPENAI_TEXT_ANALYSIS_MODEL` for
 text analysis, and `OPENAI_ENRICHMENT_MODEL` for word-set enrichment.
-`OPENAI_REASONING_EFFORT` sets the effort for all three text features and
-defaults to `low` if unset or unrecognized. Choose a value supported by each
+Word chat uses the default text model. `OPENAI_REASONING_EFFORT` sets the
+effort for all text features and defaults to `low` if unset or unrecognized.
+Choose a value supported by each
 configured text model. `OPENAI_TTS_MODEL` and `OPENAI_TTS_VOICE` configure speech.
 
 Linting uses Oxlint with the migrated Next.js, TypeScript, React, import, and

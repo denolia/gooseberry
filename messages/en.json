@@ -297,6 +297,13 @@
     "differentLanguages": "Different languages · {source} → {target}",
     "help": "Choose a {languages} set. Study progress moves with the word."
   },
+  "wordChat": {
+    "ask": "Ask AI",
+    "message": "Ask a question…",
+    "send": "Send message",
+    "close": "Close chat",
+    "answering": "Writing a reply…"
+  },
   "translationCard": {
     "translationAndAnkiCard": "Translation and Anki card",
     "ankiCard": "Anki card",
@@ -700,6 +707,7 @@
     "setsExportedAtLeastOnce": "sets exported at least once",
     "translations": "translations ·",
     "analyses": "analyses ·",
+    "wordChatRequests": "chat requests ·",
     "enrichments": "enrichments",
     "requestsThisMonthUtc": "requests this month (UTC)",
     "knownTokens": "known tokens",
@@ -848,6 +856,9 @@
     "invalidHistoryResponse": "Invalid history response",
     "translationFailedPleaseTryAgain": "Translation failed. Please try again.",
     "streamingIsUnavailablePleaseTryAgain": "Streaming is unavailable. Please try again.",
+    "wordChatFailed": "Couldn’t get a reply. Please try again.",
+    "wordChatInterrupted": "The connection dropped before the reply was complete.",
+    "wordChatTimedOut": "The reply took too long. Please try again.",
     "invalidTranslationResponse": "Invalid translation response.",
     "translationFailed2": "Translation failed.",
     "connectionInterruptedTheTranslationIsIncompletePleaseTryAgain": "Connection interrupted. The translation is incomplete. Please try again.",

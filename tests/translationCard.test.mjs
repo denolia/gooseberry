@@ -46,6 +46,9 @@ function text(tree) {
   return tree && typeof tree === "object" ? text(tree.props?.children) : "";
 }
 const nextTick = () => new Promise((resolve) => setImmediate(resolve));
+const readerActions = (onSelect = () => {}) => [
+  { label: "Open in Translation", onSelect },
+];
 
 function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
   const hooks = [];
@@ -56,7 +59,7 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
   const requests = [];
   const responses = [];
   const focused = [];
-  const refElements = new WeakMap();
+  const refElements = new Map();
   let refs = new Set();
   let cursor = 0;
   let effects = [];
@@ -269,12 +272,21 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
     }
     if (!tree || typeof tree !== "object") return;
     const ref = tree.props?.ref;
-    let element = ref && refElements.get(ref);
+    // Keyed menu items retain DOM identity across renders, just like refs.
+    const identity =
+      ref ?? (tree.props?.role === "menuitem" ? text(tree) : null);
+    let element = identity && refElements.get(identity);
     if (!element) {
       element = {
         style: {},
         isConnected: true,
         popoverOpen: false,
+        querySelectorAll(selector) {
+          assert.equal(selector, '[role="menuitem"]');
+          return nodes(tree, (node) => node.props?.role === "menuitem").map(
+            (node) => node.element,
+          );
+        },
         showPopover() {
           this.popoverOpen = true;
           this.showCount = (this.showCount ?? 0) + 1;
@@ -309,7 +321,7 @@ function setup(t, props = {}, queryOverrides = {}, geometry = {}) {
           return false;
         },
       };
-      if (ref) refElements.set(ref, element);
+      if (identity) refElements.set(identity, element);
     }
     tree.element = element;
     element.parent = parent;
@@ -461,7 +473,7 @@ test("saving a card keeps literal readings and phrases separate from the study a
 
 test("optional overflow action opens the translation exactly once without saving a card", async (t) => {
   let opens = 0;
-  const card = setup(t, { onOpenTranslation: () => opens++ });
+  const card = setup(t, { actions: readerActions(() => opens++) });
   await card.click("More translation actions");
   assert.equal(
     card.button("More translation actions").props["aria-expanded"],
@@ -485,7 +497,7 @@ test("optional overflow action opens the translation exactly once without saving
 });
 
 test("overflow keyboard opening, Escape and Tab preserve focus without dismissing an outer popup", async (t) => {
-  const card = setup(t, { onOpenTranslation() {} });
+  const card = setup(t, { actions: readerActions() });
   const trigger = card.button("More translation actions");
   let prevented = false;
   trigger.props.onKeyDown({
@@ -535,7 +547,7 @@ test("overflow keyboard opening, Escape and Tab preserve focus without dismissin
 });
 
 test("outside pointer dismissal leaves outside focus alone while inside clicks keep the menu open", async (t) => {
-  const card = setup(t, { onOpenTranslation() {} });
+  const card = setup(t, { actions: readerActions() });
   await card.click("More translation actions");
   card.document.dispatch("pointerdown", {
     target: card.button("Open in Translation").element,
@@ -551,7 +563,7 @@ test("outside pointer dismissal leaves outside focus alone while inside clicks k
 });
 
 test("floating dropdown flips above a low trigger and stays inside a narrow viewport", async (t) => {
-  const card = setup(t, { onOpenTranslation() {} }, {}, { innerHeight: 400 });
+  const card = setup(t, { actions: readerActions() }, {}, { innerHeight: 400 });
   await card.click("More translation actions");
   const menu = card.menu().element;
   assert.equal(
@@ -570,7 +582,7 @@ test("floating dropdown flips above a low trigger and stays inside a narrow view
 });
 
 test("ancestor scrolling closes the dropdown and restores focus without moving the page", async (t) => {
-  const card = setup(t, { onOpenTranslation() {} });
+  const card = setup(t, { actions: readerActions() });
   await card.click("More translation actions");
   const menu = card.menu().element;
   card.window.dispatch("scroll", {
@@ -595,7 +607,7 @@ test("ancestor scrolling closes the dropdown and restores focus without moving t
 });
 
 test("set picker and overflow are mutually exclusive and the selected destination still saves correctly", async (t) => {
-  const card = setup(t, { onOpenTranslation() {} });
+  const card = setup(t, { actions: readerActions() });
   await card.click("More translation actions");
   await card.click("Choose Anki set. Current set: German");
   assert.equal(card.menu(), undefined);
@@ -618,7 +630,7 @@ test("opening Translation remains available while the independent Save destinati
   let opens = 0;
   const card = setup(
     t,
-    { onOpenTranslation: () => opens++ },
+    { actions: readerActions(() => opens++) },
     { isPending: true },
   );
   assert.equal(card.button("Loading sets…").props.disabled, true);
@@ -641,7 +653,7 @@ test("lazy prepared cards still save once and later editor changes PATCH the sam
     examplePairs: [],
   };
   const card = setup(t, {
-    onOpenTranslation() {},
+    actions: readerActions(),
     prepareCard: async () => {
       prepared++;
       return draft;

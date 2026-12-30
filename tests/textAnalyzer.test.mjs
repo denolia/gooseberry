@@ -1101,8 +1101,11 @@ test("Translate and Retry are explicit, results have only the card translation a
     0,
   );
   const card = nodes(ui.popup(), (node) => node.type === "TranslationCard")[0];
-  assert.equal(typeof card.props.onOpenTranslation, "function");
-  card.props.onOpenTranslation();
+  assert.deepEqual(
+    card.props.actions.map((action) => action.label),
+    ["Open in Translation"],
+  );
+  card.props.actions[0].onSelect();
   assert.equal(ui.storage.get("translationDraft"), "Berlin");
   assert.deepEqual(ui.navigations, ["/"]);
   ui.clickWord(0);

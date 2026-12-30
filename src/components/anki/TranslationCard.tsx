@@ -31,14 +31,14 @@ export function TranslationCard({
   sourceLang,
   targetLang,
   prepareCard,
-  onOpenTranslation,
+  actions = [],
   children,
 }: {
   response: TranslationResponse;
   sourceLang?: string;
   targetLang?: string;
   prepareCard?: () => Promise<VocabularyNote>;
-  onOpenTranslation?: () => void;
+  actions?: { label: string; onSelect: () => void }[];
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -61,7 +61,7 @@ export function TranslationCard({
   const pickerTriggerRef = useRef<HTMLButtonElement>(null);
   const actionsTriggerRef = useRef<HTMLButtonElement>(null);
   const actionsMenuRef = useRef<HTMLDivElement>(null);
-  const translationActionRef = useRef<HTMLButtonElement>(null);
+  const openAtEnd = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const newSetNameRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<UiMessage | null>(null);
@@ -121,9 +121,27 @@ export function TranslationCard({
     }
   }
 
-  function openActions() {
+  function openActions(last = false) {
     closePicker();
+    openAtEnd.current = last;
     setActionsOpen(true);
+  }
+
+  function focusAction(key: string) {
+    const items = Array.from(
+      actionsMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]',
+      ) ?? [],
+    );
+    const current = items.findIndex((item) => item === document.activeElement);
+    const index =
+      key === "Home"
+        ? 0
+        : key === "End"
+          ? items.length - 1
+          : (current + (key === "ArrowDown" ? 1 : -1) + items.length) %
+            items.length;
+    items[index]?.focus({ preventScroll: true });
   }
 
   useLayoutEffect(() => {
@@ -163,7 +181,7 @@ export function TranslationCard({
       viewportTop + edge,
       Math.min(preferredTop, viewportTop + viewportHeight - edge - size.height),
     )}px`;
-    translationActionRef.current?.focus({ preventScroll: true });
+    focusAction(openAtEnd.current ? "End" : "Home");
 
     const onPointerDown = (event: PointerEvent) => {
       if (!pickerRef.current?.contains(event.target as Node)) closeActions();
@@ -451,7 +469,7 @@ export function TranslationCard({
                 ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
               ) {
                 event.preventDefault();
-                translationActionRef.current?.focus({ preventScroll: true });
+                focusAction(event.key);
               }
             }}
           >
@@ -493,7 +511,7 @@ export function TranslationCard({
                   </button>
                 )}
               </div>
-              {onOpenTranslation && (
+              {actions.length > 0 && (
                 <button
                   ref={actionsTriggerRef}
                   type="button"
@@ -511,7 +529,7 @@ export function TranslationCard({
                       (event.key === "ArrowDown" || event.key === "ArrowUp")
                     ) {
                       event.preventDefault();
-                      openActions();
+                      openActions(event.key === "ArrowUp");
                     }
                   }}
                 >
@@ -523,7 +541,7 @@ export function TranslationCard({
                 </button>
               )}
             </div>
-            {onOpenTranslation && actionsOpen && (
+            {actions.length > 0 && actionsOpen && (
               <div
                 ref={actionsMenuRef}
                 id={actionsMenuId}
@@ -532,18 +550,22 @@ export function TranslationCard({
                 className={styles.actionsMenu}
                 popover="manual"
               >
-                <button
-                  ref={translationActionRef}
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  onClick={() => {
-                    closeActions({ restoreFocus: true });
-                    onOpenTranslation();
-                  }}
-                >
-                  {t("translationCard.openInTranslation")}
-                </button>
+                {actions.map(({ label, onSelect }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => {
+                      closeActions();
+                      // A dialog opened by the action should return focus to the trigger.
+                      actionsTriggerRef.current?.focus({ preventScroll: true });
+                      onSelect();
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             )}
 
