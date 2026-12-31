@@ -15,6 +15,7 @@
 ### Study cards
 
 - [ ] In **Edit card**, let users turn the **Word forms** exercise off or back on for that card without deleting the saved forms. Place the switch directly below the original and translation fields, above the exercise inputs.
+- [ ] Add **Exercise history** to the card view’s three-dot menu. Open a modal listing past exercise attempts for that card. For yes/no exercises, show whether each attempt was successful when that information is available.
 
 ### Study streaks
 
