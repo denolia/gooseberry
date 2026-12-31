@@ -35,7 +35,8 @@ For words and phrases, including unfinished constructions and short fragments:
 function getLanguageSpecificGuidance(sourceLanguage: SourceLanguage) {
   switch (sourceLanguage) {
     case SourceLanguages.English:
-      return 'For verbs give the infinitive with "to" where appropriate, third-person singular present, simple past and past participle, in that order. Pay attention to phrasal verbs.';
+      return `For English nouns, set details.article and details.genitive to null. Set details.plural to null for predictable plurals (book → books, box → boxes, city → cities). Keep irregular, unchanged or sense-dependent plurals such as child → children and sheep → sheep.
+For verbs give the infinitive with "to" where appropriate, third-person singular present, simple past and past participle, in that order. Pay attention to phrasal verbs.`;
     case SourceLanguages.German:
       return "For verbs give infinitive, third-person singular present, Präteritum and Perfekt with auxiliary. Include relevant fixed verb-noun combinations and verb-preposition-case patterns in their dedicated fields.";
     case SourceLanguages.Norwegian:
