@@ -28,51 +28,55 @@ For words and phrases, including unfinished constructions and short fragments:
 - In details.common_phrases give one or two established collocations or reusable patterns with translations. Show typical complements and prepositions with placeholders where useful. Use null if no natural pattern exists. Include only established idioms.
 - Estimate usage_frequency for this sense in contemporary everyday ${sourceLanguage} (✅ common, ⚠️ less common or specialized, ❌ rare). Set stylistic_kind for the source register. Use null for either judgment when uncertain.
 - In details.comments give two short learner notes on usage and a nuance, contrast or common mistake. Explaining the literal reading can serve as one note.
-- For verbs, give details.verb_forms as an ordered list of useful forms in ${sourceLanguage}. Retain particles and fixed complements. Omit inapplicable forms and use null for verbs without inflection. For an inflected input, explain its base form and relevant endings in comments.
-- For nouns give relevant article, plural and genitive forms. Leave article null if already present in "original".`;
+- For an inflected input, explain its base form and relevant endings in details.comments.
+
+Word forms for practice
+- Judge each form separately. Include only forms a learner cannot reliably predict from "original" using the usual grammar and spelling rules of ${sourceLanguage}. Keep irregular forms and word-specific features such as grammatical gender, stem changes, choice of auxiliary or distinctions between senses.
+- Skip predictable forms such as English book → books and Spanish hablar → hablo. Keep exceptions such as English child → children, sheep → sheep and Spanish tener → tengo.
+- For nouns, consider details.article, details.plural and details.genitive. Use null for each omitted field. Leave article null if already in "original" or determined by context alone.
+- For verbs, list qualifying forms in details.verb_forms in the order suggested below, without placeholders. Retain particles and fixed complements. Use null if no forms qualify.`;
 }
 
 function getLanguageSpecificGuidance(sourceLanguage: SourceLanguage) {
   switch (sourceLanguage) {
     case SourceLanguages.English:
-      return `For English nouns, set details.article and details.genitive to null. Set details.plural to null for predictable plurals (book → books, box → boxes, city → cities). Keep irregular, unchanged or sense-dependent plurals such as child → children and sheep → sheep.
-For verbs give the infinitive with "to" where appropriate, third-person singular present, simple past and past participle, in that order. Pay attention to phrasal verbs.`;
+      return 'For verbs consider the infinitive with "to" where appropriate, third-person singular present, simple past and past participle. Pay attention to phrasal verbs.';
     case SourceLanguages.German:
-      return "For verbs give infinitive, third-person singular present, Präteritum and Perfekt with auxiliary. Include relevant fixed verb-noun combinations and verb-preposition-case patterns in their dedicated fields.";
+      return "For verbs consider infinitive, third-person singular present, Präteritum and Perfekt with auxiliary. Include relevant fixed verb-noun combinations and verb-preposition-case patterns in their dedicated fields.";
     case SourceLanguages.Norwegian:
     case SourceLanguages.Swedish:
     case SourceLanguages.Danish:
-      return "For verbs give infinitive, present, simple past and perfect with auxiliary. Highlight particle verbs, word order and common false friends when helpful.";
+      return "For verbs consider infinitive, present, simple past and perfect with auxiliary. Highlight particle verbs, word order and common false friends when helpful.";
     case SourceLanguages.Dutch:
-      return "For verbs give infinitive, third-person singular present, simple past and perfect with auxiliary. Highlight separable verbs, word order shifts and diminutives when useful.";
+      return "For verbs consider infinitive, third-person singular present, simple past and perfect with auxiliary. Highlight separable verbs, word order shifts and diminutives when useful.";
     case SourceLanguages.Finnish:
-      return `Set details.language_variant to "standard", "colloquial" or "register-neutral". For a standard expression supply its common spoken equivalent in colloquial_form. For colloquial input supply its standard equivalent in standard_form. Use null for an unneeded counterpart or when the forms coincide.
+      return `Set details.language_variant to "standard", "colloquial" or "register-neutral". Apply the same practice rule to register variants. For standard input consider the spoken equivalent in colloquial_form. For colloquial input consider the standard equivalent in standard_form. Use null for predictable, identical or inapplicable variants.
 Treat incomplete expressions such as "mä oon" as phrases and show them in complete example sentences.
 For each situation in example_usage, write the same sentence in standard Finnish (sample, kirjakieli) and natural colloquial Finnish (colloquial, puhekieli) with one shared translation. Keep the meaning and participants identical. Make the register difference visible through natural spoken forms such as minä → mä, minulla → mulla or olen → oon. If both sentences would be identical, choose a different context, even for a register-neutral headword.
-For verbs give the first infinitive, third-person singular present, simple past and perfect with auxiliary. Explain relevant person, number, tense, mood, voice, non-finite forms and negation. For inflected words explain relevant case, number, possessive suffixes, clitics, consonant gradation and vowel harmony. Highlight object marking and local cases when they change meaning.`;
+For verbs consider the first infinitive, third-person singular present, simple past and perfect with auxiliary. Explain relevant person, number, tense, mood, voice, non-finite forms and negation. For inflected words explain relevant case, number, possessive suffixes, clitics, consonant gradation and vowel harmony. Highlight object marking and local cases when they change meaning.`;
     case SourceLanguages.Hungarian:
-      return "For verbs give the dictionary form, infinitive, and first-person singular present and past. Distinguish definite and indefinite conjugation where relevant. Explain prefixes, suffixes, possession, vowel harmony, object marking and focus when they affect meaning.";
+      return "For verbs consider the dictionary form, infinitive, and first-person singular present and past. Distinguish definite and indefinite conjugation where relevant. Explain prefixes, suffixes, possession, vowel harmony, object marking and focus when they affect meaning.";
     case SourceLanguages.Spanish:
     case SourceLanguages.French:
     case SourceLanguages.Italian:
     case SourceLanguages.Portuguese:
-      return "For verbs give infinitive, first-person and third-person singular present and past participle. Highlight gender, clitic pronouns, contractions and relevant tense or mood contrasts.";
+      return "For verbs consider infinitive, first-person and third-person singular present and past participle. Highlight gender, clitic pronouns, contractions and relevant tense or mood contrasts.";
     case SourceLanguages.Polish:
     case SourceLanguages.Ukrainian:
     case SourceLanguages.Russian:
-      return "For verbs give infinitive, first-person and third-person singular nonpast, and masculine and feminine singular past. Explain aspect, case, declension and stem changes where relevant.";
+      return "For verbs consider infinitive, first-person and third-person singular nonpast, and masculine and feminine singular past. Explain aspect, case, declension and stem changes where relevant.";
     case SourceLanguages.Turkish:
-      return "For verbs give infinitive, first-person singular progressive, direct past and future. Explain suffixes, vowel harmony, evidentiality and postpositions when helpful.";
+      return "For verbs consider infinitive, first-person singular progressive, direct past and future. Explain suffixes, vowel harmony, evidentiality and postpositions when helpful.";
     case SourceLanguages.Japanese:
-      return "For verbs give dictionary, polite nonpast, te-form, plain past and plain negative. Include useful kanji readings. Explain particles and politeness levels, using romaji only to clarify a form.";
+      return "For verbs consider dictionary, polite nonpast, te-form, plain past and plain negative. Include useful kanji readings. Explain particles and politeness levels, using romaji only to clarify a form.";
     case SourceLanguages.Korean:
-      return "For verbs give dictionary form, polite informal present and past, and connective form. Explain speech level, endings, particles and relevant sound changes.";
+      return "For verbs consider dictionary form, polite informal present and past, and connective form. Explain speech level, endings, particles and relevant sound changes.";
     case SourceLanguages.Chinese:
       return "Use null for verb_forms. Include useful pinyin and explain measure words, aspect particles and regional usage when relevant.";
     case SourceLanguages.Arabic:
-      return "For verbs give third-person masculine singular past and nonpast, then the verbal noun when known. Distinguish Modern Standard Arabic and dialects. Explain roots, patterns and transliteration when useful.";
+      return "For verbs consider third-person masculine singular past and nonpast, then the verbal noun when known. Distinguish Modern Standard Arabic and dialects. Explain roots, patterns and transliteration when useful.";
     case SourceLanguages.Hindi:
-      return "For verbs give infinitive, masculine and feminine singular habitual and perfective forms where applicable. Explain agreement, postpositions, aspect, auxiliaries and useful transliteration.";
+      return "For verbs consider infinitive, masculine and feminine singular habitual and perfective forms where applicable. Explain agreement, postpositions, aspect, auxiliaries and useful transliteration.";
   }
 }
 
