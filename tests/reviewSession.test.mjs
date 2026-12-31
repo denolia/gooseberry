@@ -40,6 +40,9 @@ function transpile(path, dependencies = {}, nodeEnv = "production") {
 
 const exercises = transpile("../src/components/review/exercises.ts", { diff });
 const noteClient = loadSourceModule("src/components/anki/noteClient.ts");
+const chatActions = loadSourceModule("src/components/chat/wordChatActions.ts", {
+  "next/dynamic": { __esModule: true, default: () => "word-chat-dialog" },
+});
 const controls = transpile("../src/lib/review/controls.ts", {
   "@/lib/review/model": { FsrsCardState, ReviewMode, ReviewRating },
 });
@@ -355,6 +358,7 @@ function setup(t, cards, reviewMode = ReviewMode.Simple, options = {}) {
       ...display,
       "./StudyAnswer": { StudyAnswer, StudyDetails },
       "./StudyCardEditorDialog": { StudyCardEditorDialog: "editor-dialog" },
+      "@/components/chat/wordChatActions": chatActions,
       "@/components/anki/MoveWordDialog": { MoveWordDialog: "move-dialog" },
       "@/components/anki/noteClient": noteClient,
       "@/lib/vocabulary/studyFields": loadSourceModule(
@@ -2022,6 +2026,62 @@ function openEditor(session) {
   return nodes(session.render(), (node) => node.type === "editor-dialog")[0]
     .props;
 }
+
+test("word chat uses the source word on reverse exercises and preserves the draft and revealed answer", async (t) => {
+  const session = setup(t, [{ ...fixture, templateKey: "type_answer" }]);
+  const input = (tree) => nodes(tree, (node) => node.type === "input")[0];
+  const dialog = () =>
+    nodes(session.render(), (node) => node.type === "word-chat-dialog")[0]
+      .props;
+  input(await session.ready()).props.onChange({ target: { value: "monik" } });
+  const context = {
+    word: fixture.original,
+    translation: fixture.translation,
+    sourceLang: "fi",
+    targetLang: "ru",
+  };
+  openActions(session, "Ask AI").props.onClick();
+  const ask = dialog();
+  assert.deepEqual(ask.context, { ...context, mode: "ask" });
+  session.key("Enter");
+  ask.onClose();
+  assert.equal(input(session.render()).props.value, "monik");
+
+  session.key(" ");
+  session.render();
+  openActions(session, "Etymology").props.onClick();
+  const etymology = dialog();
+  assert.deepEqual(etymology.context, { ...context, mode: "etymology" });
+  assert.equal(
+    dialog().context,
+    etymology.context,
+    "rerenders keep the same chat request",
+  );
+  session.key("2");
+  session.key("p");
+  assert.equal(session.submissions.length, 0);
+  assert.equal(session.audioPlays, 0);
+  etymology.onClose();
+  assert.equal(input(session.render()), undefined);
+  session.key("2");
+  await nextTick();
+  assert.equal(session.submissions.length, 1);
+  assert.equal(session.activations.length, 1);
+  assert.equal(
+    session.submissions[0].exposureId,
+    session.activations[0].exposureId,
+  );
+});
+
+test("example-only imported cards without a headword keep the editor and omit unavailable chat actions", async (t) => {
+  const session = setup(t, [
+    { ...fixture, templateKey: "example", original: "" },
+  ]);
+  await session.ready();
+  assert.ok(openActions(session));
+  assert.doesNotMatch(text(session.render()), /Ask AI|Etymology/);
+});
+
 test("cancel and save during typing preserve the draft and presentation, and refresh buffered siblings", async (t) => {
   const first = {
     ...fixture,
@@ -2105,7 +2165,7 @@ test("disabling visible example recall advances without grading and ignores a la
   assert.match(text(await session.ready()), /caught up/);
 });
 
-test("card actions wait for a sibling's pending grade, and Undo stays in the panel", async (t) => {
+test("card changes wait for a sibling's pending grade, and Undo stays in the panel", async (t) => {
   const saving = Promise.withResolvers();
   const first = { ...fixture, wordSetItemId: editedNote.id };
   const second = {

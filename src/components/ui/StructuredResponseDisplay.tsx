@@ -8,19 +8,13 @@ import {
 } from "@/app/utils/translationSchema";
 import { TranslationCard } from "@/components/anki/TranslationCard";
 import { useState } from "react";
-import dynamic from "next/dynamic";
 import type { WordChatContext } from "@/app/utils/wordChat";
 import {
-  isSourceLanguageCode,
-  isTargetLanguageCode,
-  LanguageCodes,
-  SourceLanguages,
-} from "@/components/ui/Languages";
+  wordChatActions,
+  WordChatDialog,
+} from "@/components/chat/wordChatActions";
+import { LanguageCodes, SourceLanguages } from "@/components/ui/Languages";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
-
-const WordChatDialog = dynamic(
-  () => import("@/components/chat/WordChatDialog"),
-);
 
 function hasValue(line: string | null | undefined | null): line is string {
   if (!line || line === "-") {
@@ -45,10 +39,6 @@ export function StructuredResponseDisplay({
   const toggleRawVisibility = () => setIsRawVisible(!isRawVisible);
 
   const { original, translation, details, example_usage } = response;
-  const context =
-    isSourceLanguageCode(sourceLang) && isTargetLanguageCode(targetLang)
-      ? { word: original, translation, sourceLang, targetLang }
-      : null;
   const verbForms = formatVerbForms(details.verb_forms);
   const isFinnishSource =
     sourceLang === SourceLanguages.Finnish ||
@@ -65,20 +55,15 @@ export function StructuredResponseDisplay({
         response={response}
         sourceLang={sourceLang}
         targetLang={targetLang}
-        actions={
-          context
-            ? [
-                {
-                  label: t("wordChat.ask"),
-                  onSelect: () => setChat({ ...context, mode: "ask" }),
-                },
-                {
-                  label: t("wordChat.etymology"),
-                  onSelect: () => setChat({ ...context, mode: "etymology" }),
-                },
-              ]
-            : []
-        }
+        actions={wordChatActions(t, {
+          original,
+          translation,
+          sourceLang,
+          targetLang,
+        }).map(({ label, context }) => ({
+          label,
+          onSelect: () => setChat(context),
+        }))}
       >
         <h2>
           {hasValue(details.article) &&

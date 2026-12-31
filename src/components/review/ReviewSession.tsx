@@ -28,6 +28,11 @@ import {
 } from "lucide-react";
 import { SourceAudioButton } from "@/components/ui/SourceAudioButton";
 import { BottomPanelLayout } from "@/components/ui/BottomPanelLayout";
+import type { WordChatContext } from "@/app/utils/wordChat";
+import {
+  wordChatActions,
+  WordChatDialog,
+} from "@/components/chat/wordChatActions";
 import { isNewState, reviewControls } from "@/lib/review/controls";
 import { REVIEW_STATE_MESSAGES } from "@/lib/review/stats";
 import { formatReviewInterval } from "@/lib/review/formatInterval";
@@ -118,6 +123,7 @@ type AnswerHistoryEntry = {
   typedAnswer: string;
 };
 type ReviewDraft = { typedAnswer: string; revealed: boolean };
+type CardDialog = "editor" | "move" | WordChatContext;
 
 const MAX_QUEUE_EXCLUSIONS = 100;
 
@@ -137,8 +143,9 @@ export function ReviewSession({
   const queryClient = useQueryClient();
   const [cards, setCards] = useState<ReviewCard[]>([]);
   const [cardAction, setCardAction] = useState<
-    "menu" | "editor" | "move" | "removing" | null
+    "menu" | CardDialog | "removing" | null
   >(null);
+  const chat = typeof cardAction === "object" ? cardAction : null;
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuContainer = useRef<HTMLDivElement>(null);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -828,6 +835,11 @@ export function ReviewSession({
     loadCards,
   ]);
 
+  function openCardDialog(dialog: CardDialog) {
+    menuButton.current?.focus();
+    setCardAction(dialog);
+  }
+
   function closeCardActions() {
     setCardAction(null);
     menuButton.current?.focus();
@@ -933,8 +945,10 @@ export function ReviewSession({
       if (
         event.target instanceof Node &&
         !menuContainer.current?.contains(event.target)
-      )
-        setCardAction(null);
+      ) {
+        // A dialog can take focus before the menu listener is removed.
+        setCardAction((current) => (current === "menu" ? null : current));
+      }
     };
     window.addEventListener("pointerdown", dismissOutside);
     window.addEventListener("focusin", dismissOutside);
@@ -1335,23 +1349,26 @@ export function ReviewSession({
               )}
               {cardAction === "menu" && (
                 <div className={styles.menuItems}>
+                  {wordChatActions(t, card).map(({ label, context }) => (
+                    <button
+                      key={context.mode}
+                      type="button"
+                      onClick={() => openCardDialog(context)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                   <button
                     type="button"
                     disabled={gradeUnsettled}
-                    onClick={() => {
-                      menuButton.current?.focus();
-                      setCardAction("editor");
-                    }}
+                    onClick={() => openCardDialog("editor")}
                   >
                     {t("wordSetManager.editCard")}
                   </button>
                   <button
                     type="button"
                     disabled={gradeUnsettled}
-                    onClick={() => {
-                      menuButton.current?.focus();
-                      setCardAction("move");
-                    }}
+                    onClick={() => openCardDialog("move")}
                   >
                     {t("moveWordDialog.moveToAnotherSet")}
                   </button>
@@ -1386,6 +1403,7 @@ export function ReviewSession({
             {t(error.key, error.values)}
           </p>
         )}
+        {chat && <WordChatDialog context={chat} onClose={closeCardActions} />}
         {cardAction === "editor" && (
           <StudyCardEditorDialog
             key={card.wordSetItemId}

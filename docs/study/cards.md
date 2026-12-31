@@ -32,6 +32,17 @@ If the chosen pair is removed or becomes incomplete, the first remaining
 complete pair takes its place. With none left, recall pauses. Switching pairs
 resumes the same exercise with its existing history.
 
+## Ask about a word
+
+On cards with a saved word or phrase and a translation, choose **⋮ → Ask AI**
+to edit the prefilled word before sending, or **⋮ → Etymology** to get its
+origin right away. Both chats use the note’s original language direction,
+even on reverse and example exercises.
+
+Opening chat before you reveal the answer can give it away. You can ask
+follow-up questions in either chat. Closing it returns you to the same
+exercise with your draft and reveal state intact.
+
 ## Edit during study
 
 Choose **⋮ → Edit card** to open the saved note, including its answer. You can
@@ -49,8 +60,9 @@ Choose **⋮ → Remove from set** and confirm to permanently delete the note,
 its exercises and their review history. Study continues with the next
 available card. You keep the [activity](progress.md) you already earned.
 
-Card actions become available once the previous rating for this note finishes
-saving. If the save fails, use **Retry** or **Ignore** in the study view.
+Editing, moving and removing a card become available once the previous rating
+for this note finishes saving. If the save fails, use **Retry** or **Ignore**
+in the study view.
 
 ## After reveal
 
